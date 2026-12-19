@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "areas": [
+    {
+      "id": "east-york",
+      "name": "Danforth & Coxwell",
+      "district": "east-york",
+      "anchor": [
+        -79.32304,
+        43.68415
+      ],
+      "radius": 300,
+      "buildings": 715,
+      "triangles": 19517,
+      "roads": 84,
+      "path": "/toronto/east-york.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "etobicoke",
+      "name": "Mimico, Etobicoke",
+      "district": "etobicoke",
+      "anchor": [
+        -79.4978,
+        43.61643
+      ],
+      "radius": 300,
+      "buildings": 326,
+      "triangles": 8313,
+      "roads": 55,
+      "path": "/toronto/etobicoke.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "harbourfront",
+      "name": "CN Tower & Waterfront",
+      "district": "toronto",
+      "anchor": [
+        -79.38775,
+        43.6427
+      ],
+      "radius": 400,
+      "buildings": 76,
+      "triangles": 127977,
+      "roads": 179,
+      "path": "/toronto/harbourfront.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "north-york",
+      "name": "North York Centre",
+      "district": "north-york",
+      "anchor": [
+        -79.41263,
+        43.76868
+      ],
+      "radius": 300,
+      "buildings": 110,
+      "triangles": 38426,
+      "roads": 135,
+      "path": "/toronto/north-york.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "queen-west",
+      "name": "Queen West",
+      "district": "toronto",
+      "anchor": [
+        -79.40246,
+        43.64739
+      ],
+      "radius": 300,
+      "buildings": 330,
+      "triangles": 60394,
+      "roads": 192,
+      "path": "/toronto/queen-west.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "scarborough",
+      "name": "Scarborough Town Centre",
+      "district": "scarborough",
+      "anchor": [
+        -79.25519,
+        43.77378
+      ],
+      "radius": 350,
+      "buildings": 81,
+      "triangles": 16680,
+      "roads": 37,
+      "path": "/toronto/scarborough.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "york",
+      "name": "Weston, York",
+      "district": "york",
+      "anchor": [
+        -79.51276,
+        43.70005
+      ],
+      "radius": 300,
+      "buildings": 253,
+      "triangles": 9183,
+      "roads": 49,
+      "path": "/toronto/york.json.gz",
+      "sourceDate": "2026-12-09"
+    }
+  ]
+}
