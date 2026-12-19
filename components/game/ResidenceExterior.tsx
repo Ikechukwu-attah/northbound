@@ -5,7 +5,7 @@ import {Html} from '@react-three/drei';
 import * as THREE from 'three';
 import type {Spot} from '@/lib/game/data';
 import {homeEntrance} from '@/lib/game/building-entrances';
-import {Box} from './CityAssets';
+import {Box,GableRoof} from './CityAssets';
 
 /** A real façade opening and continuous, recessed path to the sidewalk. */
 export default function ResidenceExterior({spot,owned,avatar,entering,exitUntil=0,enabled,onEnter}:{spot:Spot;owned:boolean;avatar:RefObject<THREE.Group|null>;entering:boolean;exitUntil?:number;enabled:boolean;onEnter:()=>void}){
@@ -24,7 +24,7 @@ export default function ResidenceExterior({spot,owned,avatar,entering,exitUntil=
   {[-1,1].map(side=><Box key={side} p={[side*2.45,2.3,2.4]} s={[3.1,4.6,.2]} c={spot.color}/>)}
   <Box p={[0,4.08,2.4]} s={[1.8,1.04,.2]} c={spot.color}/>
   <Box p={[0,1.7,2.31]} s={[1.8,3.4,.04]} c="#233832"/>
-  <Box p={[0,4.72,0]} s={[8.3,.24,5.3]} c="#d8cdb8"/>
+  <Box p={[0,4.72,0]} s={[8.3,.24,5.3]} c="#d8cdb8"/><GableRoof p={[0,5.66,0]} s={[8.5,1.65,5.45]} c="#525651"/><Box p={[2.7,6.06,-1.1]} s={[.58,1.45,.65]} c="#9e6652"/><Box p={[2.7,6.82,-1.1]} s={[.73,.14,.8]} c="#665b52"/>{[-1,1].map(side=><group key={side}>{[-1,1].map(z=><group key={z}><Box p={[side*4.04,2.65,z]} s={[.1,1.6,1.35]} c="#eadbc0"/><Box p={[side*4.10,2.65,z]} s={[.05,1.35,1.1]} c="#97b4ac"/></group>)}</group>)}
   {[-2.5,2.5].map(x=><group key={x}><Box p={[x,2,2.53]} s={[1.7,1.75,.1]} c="#efdfbd"/><Box p={[x,2,2.6]} s={[1.42,1.48,.04]} c="#97b4ac"/><Box p={[x,2,2.64]} s={[.07,1.48,.04]} c="#eee1c9"/></group>)}
   <Box p={[0,.06,4.9]} s={[entry.width,.12,4.7]} c="#c9c3af"/>
   <Box p={[0,.12,3.1]} s={[2.1,.12,1.2]} c="#ddd2ba"/>
