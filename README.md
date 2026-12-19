@@ -57,3 +57,7 @@ into `data/osm/` and is used under the Open Database License (ODbL) v1.0
 
 An independent fictional game, not affiliated with the City of Toronto, the TTC, or
 the OpenStreetMap Foundation.
+
+## Challenge Edition (pilot)
+
+Open the flag in the game header or navigate to `/challenges`. Three free, replayable scenarios run in isolated saves, with Standard/Expert deadlines, current objectives and personal bests. Free play remains unchanged, and challenge runs never interact with the shared-city economy. The future expansion is a preview only; no payments or paid advantages are implemented. Apply D1 migrations before using the new route. See [the product brief, implementation and release gates](docs/CHALLENGE_MODE.md) and `node --test tests/challenges.test.cjs`.
