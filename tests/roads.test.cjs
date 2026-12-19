@@ -24,3 +24,37 @@ test('no street dead-ends at the lake: every shore street terminates in a waterf
  // no missing-cell gaps, so no grid street dead-ends there.
  for(const centre of [[108,-144],[-108,-192],[0,-360]])assert.equal(chunksAround(centre).filter(c=>c[1]===-1).length,0);
 });
+const {architectureStyle,buildArchitecture,GABLE_VERTICES,GABLE_INDICES}=require('../work/road-test/city-architecture.js');
+test('Toronto-inspired built forms differ by district without flattening the neighbourhoods',()=>{
+ const styles=d=>new Set(Array.from({length:60},(_,i)=>architectureStyle(d,i,true)));
+ assert.ok(styles('toronto').has('commercial-row')&&styles('toronto').has('office'));
+ assert.ok(styles('north-york').has('condominium')&&styles('north-york').has('apartment'));
+ for(const d of ['scarborough','etobicoke','york','east-york'])assert.ok(styles(d).has('residential'));
+});
+test('new architecture is deterministic, remains within parcels, and retains silhouettes in low detail',()=>{
+ for(const district of ['toronto','north-york','scarborough','etobicoke','york','east-york'])for(let seed=0;seed<30;seed++){
+  const hi=buildArchitecture(district,0,0,seed,true,true),lo=buildArchitecture(district,0,0,seed,false,true);
+  assert.deepEqual(hi,buildArchitecture(district,0,0,seed,true,true));
+  assert.equal(hi.style,lo.style);assert.ok(lo.boxes.length<=hi.boxes.length);assert.deepEqual(hi.roofs,lo.roofs);
+  for(const p of [...hi.boxes,...hi.roofs]){
+   assert.ok(p.p.every(Number.isFinite)&&p.s.every(n=>Number.isFinite(n)&&n>0));
+   assert.ok(p.p[0]-p.s[0]/2>=5.7&&p.p[0]+p.s[0]/2<=18.3,district+' '+seed+' x footprint');
+   assert.ok(p.p[2]-p.s[2]/2>=5.7&&p.p[2]+p.s[2]/2<=18.3,district+' '+seed+' z footprint');
+  }
+  if(hi.style==='residential')assert.equal(hi.roofs.length,4);
+  else assert.ok(hi.boxes.some(b=>b.window));
+ }
+});
+test('gable roof is a closed triangular prism with eight outward triangles',()=>{
+ assert.equal(GABLE_VERTICES.length,18);assert.equal(GABLE_INDICES.length,24);
+ const seen=new Map();for(let i=0;i<GABLE_INDICES.length;i+=3){const tri=GABLE_INDICES.slice(i,i+3);for(let a=0;a<3;a++){const edge=[tri[a],tri[(a+1)%3]].sort().join(',');seen.set(edge,(seen.get(edge)||0)+1);}}
+ assert.equal(seen.size,12);assert.ok([...seen.values()].every(n=>n===2));
+});
+test('popular low quality view has smaller instance budget but the same roads, blocks, roof silhouettes and traffic signals',()=>{
+ for(const p of [[-24,-48],[0,-360],[264,-192],[-192,-72],[-108,-192],[108,-144]]){
+  const cells=chunksAround(p),hi=makeRoadTiles(cells),lo=makeRoadTiles(cells,false,false);
+  assert.ok(lo.boxes.length<hi.boxes.length&&lo.trees.length<hi.trees.length);
+  assert.deepEqual(lo.blocks,hi.blocks);assert.deepEqual(lo.roofs,hi.roofs);assert.deepEqual(lo.lights,hi.lights);assert.deepEqual(lo.ends,hi.ends);
+  assert.deepEqual(lo.boxes.filter(b=>b.c==='#565b5f'),hi.boxes.filter(b=>b.c==='#565b5f'));
+ }
+});

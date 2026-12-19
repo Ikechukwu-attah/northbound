@@ -1,6 +1,7 @@
 import {restBayX} from './building-entrances';
 import {BLOCK,PLACES,districtAt,type Point} from './world';
 import {districtArterials} from './geo';
+import {buildArchitecture} from './city-architecture';
 export type Axis='x'|'z';
 export type Road={axis:Axis;coordinate:number;name:string;lanes:2|4|6;width:number;laneWidth:number;tracks:boolean;bike:boolean;arterial:boolean};
 // Real Toronto arterials, each gated to the along-range of the compressed map where that
@@ -45,40 +46,35 @@ export function roadAt(axis:Axis,coordinate:number,along=0):Road{
 export const junctionKey=(x:number,z:number)=>`${x},${z}`;
 export function signalAt(x:number,z:number,seconds:number,axis:Axis):'green'|'amber'|'red'{const phase=((seconds+(Math.round(x/24)*3+Math.round(z/24)*5))%32+32)%32;const start=axis==='z'?0:16;return phase>=start&&phase<start+11?'green':phase>=start+11&&phase<start+13?'amber':'red';}
 export const signalized=(x:number,z:number)=>roadAt('z',x,z).arterial||roadAt('x',z,x).arterial;
-export type Piece={p:[number,number,number];s:[number,number,number];c:string;r?:number;seat?:boolean};
+export type Piece={p:[number,number,number];s:[number,number,number];c:string;r?:number;seat?:boolean;window?:boolean};
 export type Sign={x:number;y:number;z:number;name:string;axis:Axis};
-export type TileData={boxes:Piece[];trees:Piece[];stops:Piece[];signs:Sign[];lights:{x:number;z:number;axis:Axis;p:[number,number,number]}[];blocks:{x:number;z:number;kind:string}[];ends:{x:number;z:number;kind:string}[]};
+export type TileData={boxes:Piece[];roofs:Piece[];trees:Piece[];stops:Piece[];signs:Sign[];lights:{x:number;z:number;axis:Axis;p:[number,number,number]}[];blocks:{x:number;z:number;kind:string}[];ends:{x:number;z:number;kind:string}[]};
 // Medium charcoal carriageway under the pastel palette; wear shades patch it subtly.
 export const ASPHALT='#565b5f';
 const WEAR=['#4f5458','#5f6468','#52575b'];
 // Per-district building palettes (red/yellow brick, cream stone, soft glass); neighbours differ by seed offset.
 const PALETTES:Record<string,string[]>={toronto:['#b35e4a','#c77f52','#d8a24e','#8d93a0','#6f93a6','#c7b69a'],'north-york':['#8f9faa','#6f93a6','#c7b69a','#b9875f','#9aa17f','#cdbb98'],scarborough:['#c6a36a','#b7895f','#9aa585','#cdbfa0','#a88a6b','#8f9faa'],etobicoke:['#a9b5ac','#c6b185','#8fa6a0','#b58a68','#9fb0a6','#cdbfa0'],york:['#b86b4f','#c99a5e','#9c8f6f','#c7ad83','#8f7f6a','#b0a187'],'east-york':['#b5935f','#c9b074','#93a06f','#bca47c','#a98f66','#9aa17f']};
-const ROOFS=['#6b4a3b','#7a3f32','#5f6a63','#8a7a5a','#6d6256','#7f8a86'];
-export function makeRoadTiles(cells:Point[],lightsOn=false):TileData{
- const out:TileData={boxes:[],trees:[],stops:[],signs:[],lights:[],blocks:[],ends:[]};
+export function makeRoadTiles(cells:Point[],lightsOn=false,detail=true):TileData{
+ const out:TileData={boxes:[],roofs:[],trees:[],stops:[],signs:[],lights:[],blocks:[],ends:[]};
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:string,r=0)=>out.boxes.push({p:[x,y,z],s:[w,h,d],c,r});
- const tree=(x:number,z:number,seed:number)=>{box(x,1.1,z,.17,2,.17,'#705c43');out.trees.push({p:[x,2.5,z],s:[1,1.3,1],c:['#7e9e60','#bb954d','#8aab66'][seed%3]});};
+ const tree=(x:number,z:number,seed:number)=>{const c=['#648456','#8c9c58','#789855','#56754d'][seed%4],size=.9+(seed%3)*.12;box(x,1,z,.19,2,.19,'#705c43');out.trees.push({p:[x,2.7,z],s:[size,1.25*size,size],c});if(detail)out.trees.push({p:[x+.35,2.3,z-.25],s:[size*.68,size*.68,size*.68],c:['#74994e','#a5ae64','#8caa68','#6a8955'][seed%4]});};
  const nodes=new Set<string>();
  for(const [cx,cz]of cells){if(cz>=0)continue;const x=cx*BLOCK,z=cz*BLOCK,seed=Math.abs(cx*71+cz*43),district=districtAt([x+12,z+12]),special=PLACES.find(p=>Math.floor(p.x/24)===cx&&Math.floor(p.z/24)===cz);const dense=district==='toronto'||district==='north-york';
-  // Building kit (axis-aligned boxes; the instancer only rotates on Y). Neighbours differ via seed.
-  const pal=PALETTES[district]||PALETTES.toronto,wall=(i:number)=>pal[(seed+i*2)%pal.length],roof=(i:number)=>ROOFS[(seed+i)%ROOFS.length];
-  const win=(s:number,glass=false)=>lightsOn?((seed+Math.round(s*7))%5<2?'#ffe3a1':glass?'#3b4a4c':'#36423f'):glass?((seed+Math.round(s))%3?'#9fc2c6':'#bad4d1'):'#3e616a';
-  const roofKit=(bx:number,bz:number,w:number,d:number,h:number,s:number)=>{box(bx-w/4,h+.55,bz+d/6,1.5,.7,1.5,'#8f9088');box(bx+w/4,h+.95,bz-d/6,.85,1.2,.85,'#b7ac98');if(s%2)box(bx,h+.5,bz-d/4,2.2,.3,1.4,'#6d6f68');if(s%3===0){box(bx-w/5,h+.35,bz+d/4,2,.1,2,'#7c5a44');box(bx-w/5+.6,h+.58,bz+d/4,.5,.4,.5,'#8aa06a');}};
-  const shopRow=(bx:number,bz:number,s:number)=>{const w=11,d=9,storeys=2+s%2,h=storeys*2.3+.9,c=wall(s);box(bx,h/2+.15,bz,w,h,d,c);box(bx,h+.3,bz,w+.3,.5,d+.3,'#d8cdb6');box(bx,1.15,bz+d/2+.04,w-1,1.9,.07,win(0,true));box(bx,2.4,bz+d/2+.08,w-.4,.55,.14,['#c2584a','#2f6d55','#d2a24e','#466a8a','#9a4e7a'][s%5]);box(bx,1.95,bz+d/2+.55,w-1.2,.08,.9,['#b8503f','#2f6d55','#cf9a4b','#3f6f8a'][s%4]);for(let f=1;f<storeys;f++)for(let a=-w/2+1.3;a<w/2-1;a+=2)box(bx+a,1.1+f*2.3+.5,bz+d/2+.05,1,1.1,.05,win(a+f));box(bx-w/2+1.1,1,bz+d/2+.06,1,1.7,.08,'#3a4f49');roofKit(bx,bz,w,d,h,s);};
-  const stone=(bx:number,bz:number,s:number)=>{const w=10.5,d=9,h=8+s%3*2,c=['#cdc2ab','#c7b99c','#bdb199'][s%3];box(bx,h/2+.15,bz,w,h,d,c);box(bx,h+.35,bz,w+.4,.6,d+.4,'#b7ab8e');for(let f=0;f<Math.floor(h/2.2);f++)for(let a=-w/2+1.2;a<w/2-1;a+=1.9)box(bx+a,1.4+f*2.2,bz+d/2+.05,.9,1.4,.05,win(a+f));box(bx-w/2+1.2,1,bz+d/2+.06,1.2,1.9,.08,'#5a4636');roofKit(bx,bz,w,d,h,s);};
-  const tower=(bx:number,bz:number,s:number)=>{const w=7.8,d=7.2,h=14+s%3*4.5,g=['#6f93a6','#5f8f88','#7fa2af'][s%3];box(bx,h/2+.15,bz,w,h,d,g);for(let f=0;f<Math.floor(h/2.1);f++){for(let a=-w/2+1;a<w/2-.6;a+=1.6)box(bx+a,1.3+f*2.1,bz+d/2+.04,1.2,1.4,.04,win(a+f,true));for(let a=-d/2+1;a<d/2-.6;a+=1.6)box(bx+w/2+.04,1.3+f*2.1,bz+a,.04,1.4,1.2,win(a+f+1,true));}box(bx,h+.55,bz,w*.62,1.1,d*.62,'#8f9699');box(bx+w/4,h+1.45,bz-d/5,.95,1.6,.95,'#b7ac98');box(bx-w/4,h+.85,bz+d/5,1.3,.7,1.3,'#8f9088');};
-  const slab=(bx:number,bz:number,s:number)=>{const w=11,d=7,h=8+s%3*1.8,c=wall(s);box(bx,h/2+.15,bz,w,h,d,c);box(bx,h+.3,bz,w+.3,.5,d+.3,'#cfc6b0');for(let f=0;f<Math.floor(h/2.1);f++)for(let a=-w/2+1.3;a<w/2-1;a+=2.1){box(bx+a,1.2+f*2.1,bz+d/2+.04,1.2,1.1,.05,win(a+f));box(bx+a,.95+f*2.1,bz+d/2+.2,1.3,.1,.5,'#9a9488');}roofKit(bx,bz,w,d,h,s);};
-  const house=(hx:number,hz:number,s:number)=>{const w=5.2,d=5.4,h=4.2+s%2*.8,c=wall(s),rc=roof(s);box(hx,h/2+.15,hz,w,h,d,c);box(hx,h+.4,hz,w+.35,.5,d+.35,rc);box(hx,h+.82,hz,w-1.3,.5,d+.35,rc);box(hx,h+1.15,hz,w-2.6,.45,d+.35,rc);box(hx-w/4,1.3,hz+d/2+.18,1.7,1.8,.4,c);box(hx-w/4,1.4,hz+d/2+.4,1.3,1.3,.06,win(1));box(hx+w/4,1,hz+d/2+.3,2,.1,1.1,'#b49a74');box(hx+w/4-.8,1.7,hz+d/2+.8,.13,1.5,.13,'#e2d8c2');box(hx+w/4+.8,1.7,hz+d/2+.8,.13,1.5,.13,'#e2d8c2');box(hx+w/4,2.5,hz+d/2+.78,2,.2,1.1,rc);box(hx+w/4,1,hz+d/2+.06,.8,1.5,.08,'#3a4f49');for(const a of [-w/4,w/4])box(hx+a,h-.8,hz+d/2+.05,.85,1,.05,win(a+2));box(hx+w/3,h+1.35,hz-d/4,.5,1.2,.5,'#8a5b47');};
+  const pal=PALETTES[district]||PALETTES.toronto,wall=(i:number)=>pal[(seed+i*2)%pal.length];
+  const win=(i:number)=>lightsOn?'#ffe3a1':['#9fc2c6','#bad4d1'][Math.abs(Math.floor(i))%2];
   box(x+12,-.18,z+12,24,.2,24,'#8d9f72');
   // Every interior is occupied. Public destinations get a paved forecourt and garden.
   const park=!special&&seed%9===0,parking=!special&&!park&&seed%11===0;
   out.blocks.push({x,z,kind:special?'destination':park?'park':parking?'parking':dense?'shops':'houses'});
-  box(x+12,.02,z+12,12.6,.12,12.6,park?'#80a45f':parking?'#59615e':special?'#c9b99c':'#b9b28e');
+  box(x+12,.02,z+12,12.6,.12,12.6,park?'#80a45f':parking?'#59615e':special?'#c9b99c':dense?'#bcb8a7':'#9eaa83');
   if(special){box(x+12,.12,z+16.8,10,.08,3.8,'#dfcbaa');tree(x+7,z+7,seed);tree(x+17,z+7,seed+1);}
   else if(park){box(x+12,.12,z+12,1.5,.06,12,'#d7c49d');for(const [a,b]of [[8,8],[16,9],[17,16],[8,16]])tree(x+a,z+b,seed+a);box(x+15,.6,z+15,2,.15,.7,'#a17b51');box(x+15,1,z+14.7,2,.6,.12,'#b58e61');}
-  else if(parking){for(let a=8;a<18;a+=2.4){box(x+a,.095,z+9,.08,.025,3.3,'#f1e5cb');box(x+a,.095,z+16,.08,.025,3.3,'#f1e5cb');}box(x+12,.095,z+7.4,11,.025,.08,'#f1e5cb');box(x+12,.095,z+17.6,11,.025,.08,'#f1e5cb');for(const a of [9,14]){box(x+a,.5,z+9,1.2,.65,2.4,a===9?'#a25543':'#c3c8bd');box(x+a,.95,z+9,1.05,.45,1.3,'#365660');}if(!dense){const pc=wall(3);box(x+12,1.7,z+11.8,12,3.1,3.4,pc);box(x+12,3.35,z+11.8,12.3,.4,3.7,'#d8cdb6');for(let a=-4.5;a<5;a+=2.2)box(x+12+a,1.5,z+13.4,1.6,1.4,.06,win(a,true));box(x+5.5,3.6,z+17.6,.4,3,.4,'#8a8f8c');box(x+5.5,5,z+17.6,2.1,1,.12,['#c2584a','#466a8a','#2f6d55'][seed%3]);}tree(x+18,z+12,seed);}
-  else if(dense){if(district==='toronto'){seed%4===0?tower(x+12,z+12,seed):seed%4===1?stone(x+12,z+12,seed):shopRow(x+12,z+12,seed);box(x+12,.105,z+16.5,12,.05,1.6,'#4a4f4d');}else{seed%3===0?slab(x+12,z+12,seed):tower(x+12,z+12,seed);}}
-  else {if(seed%6===0)slab(x+12,z+12,seed);else{for(const [hx,hz]of [[8.5,8.5],[15.5,8.5],[8.5,14.2],[15.5,14.2]] as const)house(x+hx,z+hz,seed+hx+hz);for(const dx of [8.5,15.5])box(x+dx,.1,z+12,1.6,.06,5,'#ccbfa6');}}
+  else if(parking){for(let a=8;a<18;a+=2.4){box(x+a,.095,z+9,.08,.025,3.3,'#f1e5cb');box(x+a,.095,z+16,.08,.025,3.3,'#f1e5cb');}box(x+12,.095,z+7.4,11,.025,.08,'#f1e5cb');box(x+12,.095,z+17.6,11,.025,.08,'#f1e5cb');for(const a of [9,14]){box(x+a,.5,z+9,1.2,.65,2.4,a===9?'#a25543':'#c3c8bd');box(x+a,.95,z+9,1.05,.45,1.3,'#365660');}if(!dense){const pc=wall(3);box(x+12,1.7,z+11.8,12,3.1,3.4,pc);box(x+12,3.35,z+11.8,12.3,.4,3.7,'#d8cdb6');for(let a=-4.5;a<5;a+=2.2)box(x+12+a,1.5,z+13.4,1.6,1.4,.06,win(a));box(x+5.5,3.6,z+17.6,.4,3,.4,'#8a8f8c');box(x+5.5,5,z+17.6,2.1,1,.12,['#c2584a','#466a8a','#2f6d55'][seed%3]);}tree(x+18,z+12,seed);}
+  else {
+   const built=buildArchitecture(district,x,z,seed,detail,roadAt('x',z,x).arterial||roadAt('z',x,z).arterial);
+   out.boxes.push(...built.boxes);out.roofs.push(...built.roofs);
+   if(built.style==='residential')for(const dx of [8.55,15.45]){box(x+dx+1,.1,z+17.45,1.4,.06,.8,'#ccbfa6');box(x+dx,.1,z+11.25,4.6,.04,.38,'#c8c5ac');}
+  }
   const benchX=restBayX(cx,PLACES.some(p=>p.kind==='home'&&Math.floor(p.x/24)===cx&&Math.floor(p.z/24)===cz));
   // Recessed rest bay: the seat and its occupant leave both through lanes open.
   box(benchX,.13,z+18.15,2.2,.22,2.4,'#dbd7c8');
@@ -89,7 +85,7 @@ export function makeRoadTiles(cells:Point[],lightsOn=false):TileData{
    // Clip N-S streets at the shore so they stop at the waterfront road / lookout, not in the lake.
    const shoreNS=cz===-1&&axis==='z',shoreEnd=district==='scarborough'?-3.2:-1.6,rLen=shoreNS?shoreEnd+24:24,rMid=shoreNS?(shoreEnd+24)/2:12;
    put(rMid,0,-.01,rLen,road.width,.12,ASPHALT);for(const w of [6,18])if(w<rLen)put(w,((seed+w)%2?1:-1)*road.width/4,.055,2.6+seed%2,road.width/3,.03,WEAR[(seed+w)%3]);
-   for(const side of [-1,1]){put(12,side<0?-5.2125:5,.13,14,side<0?1.875:1.45,.22,'#dbd7c8');put(12,side*(road.width/2+.1),.13,11,.18,.27,'#b9beb6');
+   for(const side of [-1,1]){if(dense&&road.width/2<4.25){const from=road.width/2+.20,to=4.28,span=to-from;if(span>.05)put(12,side*(from+to)/2,.04,14,span,.08,'#c3c0b3');}put(12,side<0?-5.2125:5,.13,14,side<0?1.875:1.45,.22,'#dbd7c8');put(12,side*(road.width/2+.1),.13,11,.18,.27,'#b9beb6');
     if(road.bike){put(12,side*(road.width/2+.55),.06,11,.75,.055,'#438a69');put(12,side*(road.width/2+.96),.1,11,.07,.02,'#dfebda');}
     if(road.arterial){put(12,side*.1,.067,11,.065,.025,'#efc755');for(let lane=1;lane<road.lanes/2;lane++)for(const a of [7.7,11.7,15.7])put(a,side*lane*road.laneWidth,.07,2,.065,.025,'#e6e9df');}
     if(road.tracks)for(const rail of [-.36,.36])put(rMid,side*road.laneWidth/2+rail,.09,rLen,.08,.045,'#8a8f8c');
@@ -105,7 +101,8 @@ export function makeRoadTiles(cells:Point[],lightsOn=false):TileData{
    if(shoreName){
     // Continuous waterfront road along the lake; N-S grid streets meet it at T-junctions.
     box(x+12,-.01,-1.6,24,.12,3.4,ASPHALT);for(const s of [-1,1])box(x+12,.1,-1.6+s*1.85,24,.1,.26,'#b9beb6');box(x+12,.067,-1.6,24,.028,.06,'#efc755');
-    box(x+12,.12,-3.5,24,.06,1,'#dbd7c8'); // promenade strip between road and the beach
+    box(x+12,.12,-3.5,24,.06,1,'#d0c9b8'); // promenade strip between road and the beach
+    if(detail){for(const a of [7.5,12,16.5]){box(x+a,.16,-3.65,.85,.16,.67,'#a7a99a');tree(x+a,-3.65,seed+Math.round(a));}}
     // Connect each grid street into Queens Quay: a proper T-intersection with sidewalk links and a crosswalk.
     for(const sdw of [-5,5])box(x+sdw,.13,-3.2,1.45,.22,3.8,'#dbd7c8');
     for(let a=-1.3;a<1.4;a+=.55)box(x+a,.09,-1.6,.34,.025,2.6,'#f3f2e6');
