@@ -52,7 +52,7 @@ export function applyCommand(original:GameState,c:Command,now=Date.now(),roll=Ma
  requireNeeds(s,c);
  const seated=s.life.restSeat;
  if(['walk','visit','transit','fast'].includes(c.type))delete s.life.restSeat;
- const action=communityAction(s,c)??lifeAction(s,c);if(action!==null){log(s,action);const notifications=[action,...checkGoals(s)];return {state:s,message:action,notifications};}
+ const action=communityAction(s,c)??lifeAction(s,c,roll);if(action!==null){log(s,action);const notifications=[action,...checkGoals(s)];return {state:s,message:action,notifications};}
  switch(c.type){
  case 'rest':{
   if(seated){advance(s,60);boost(s,{energy:30,fun:10});message='Another hour of rest on the bench restores your energy.';break;}

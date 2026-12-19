@@ -15,6 +15,13 @@
       "when": 1792191778279,
       "tag": "0001_absurd_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797720265771,
+      "tag": "0002_challenge_saves",
+      "breakpoints": true
     }
   ]
 }

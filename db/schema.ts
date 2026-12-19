@@ -10,3 +10,9 @@ export const mpReports=sqliteTable('mp_reports',{id:text('id').primaryKey(),repo
 export const mpSessions=sqliteTable('mp_sessions',{id:text('id').primaryKey(),host:text('host').notNull(),guest:text('guest'),kind:text('kind').notNull(),place:text('place').notNull(),status:text('status').notNull(),expiresAt:integer('expires_at').notNull(),version:integer('version').notNull().default(0),payload:text('payload'),createdAt:integer('created_at').notNull()},t=>[index('mp_session_host').on(t.host,t.status),index('mp_session_guest').on(t.guest,t.status)]);
 export const mpListings=sqliteTable('mp_listings',{id:text('id').primaryKey(),seller:text('seller').notNull(),buyer:text('buyer'),place:text('place').notNull(),price:integer('price').notNull(),status:text('status').notNull(),version:integer('version').notNull().default(0),createdAt:integer('created_at').notNull()},t=>[index('mp_market_status').on(t.status,t.createdAt)]);
 export const mpReceipts=sqliteTable('mp_receipts',{id:text('id').primaryKey(),kind:text('kind').notNull(),createdAt:integer('created_at').notNull()});
+
+// Challenge progression is isolated from regular life saves and shared-city trades.
+export const challengeSaves = sqliteTable('challenge_saves', {
+ userId: text('user_id').primaryKey(), state: text('state').notNull(),
+ revision: integer('revision').notNull().default(0), updatedAt: text('updated_at').notNull()
+});
