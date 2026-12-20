@@ -64,11 +64,22 @@ export function platformKit():KitPart[]{
  return p;
 }
 /** Platform train, built in car-local coordinates with its boarding door at z=0. */
-export function subwayExterior():KitPart[]{
- const p:KitPart[]=[],c=TTC_INTERIOR,box=(at:KitPart['p'],s:KitPart['s'],color:string)=>p.push({p:at,s,c:color,finish:color===c.silver?'metal':'matte'});
- box([0,.3,0],[2.8,.35,19.8],c.silver);box([0,3.1,0],[2.85,.35,20],c.silver);for(const z of [-5.5,5.5])box([0,.9,z],[2.7,.85,8.8],c.panel);
- for(const side of [-1,1]){box([side*1.42,2.92,0],[.08,.28,19.8],c.red);for(const z of [-8,-3,2,7]){box([side*1.4,1.8,z],[.12,1.35,2.2],c.black);box([side*1.47,1.8,z],[.035,1.1,1.9],'#597b82');box([side*1.43,.85,z],[.08,.85,2.2],c.red);}for(const z of [-9.9,-6.8,-5.6,-4.3,-1.8,1.8,4.5,5.7,9.9])box([side*1.4,1.82,z],[.16,2.25,.22],c.silver);}
- box([0,1.7,-10],[2.8,2.55,.15],c.silver);box([0,2,-10.1],[2.35,1.1,.05],c.black);box([0,1,-10.13],[2.65,.4,.05],c.red);
- for(const x of [-1.1,1.1])for(const z of [-7,7])p.push({p:[x,.12,z],s:[.3,.17,.3],c:c.black,shape:'tube',r:[0,0,Math.PI/2],finish:'metal'});
+export function subwayExterior(lineId='1'):KitPart[]{
+ const p:KitPart[]=[],c=TTC_INTERIOR,metal='#aeb8bc',dark='#252c31',glazing='#405c68';const box=(at:KitPart['p'],s:KitPart['s'],color:string,finish:KitPart['finish']='matte')=>p.push({p:at,s,c:color,finish});
+ box([0,.25,0],[2.78,.45,19.8],metal,'metal');box([0,3.12,0],[2.83,.31,19.8],metal,'metal');
+ for(const side of [-1,1]){
+  const x=side*1.41;
+  for(const [a,b] of [[-9.9,-.93],[.93,9.9]]){const z=(a+b)/2;box([x,.77,z],[.10,.72,b-a],metal,'metal');box([x,2.78,z],[.10,.58,b-a],metal,'metal');}
+  // Finished stainless side panels, rounded window gaskets and closed pairs of passenger doors.
+  for(const z of [-8.15,-4.2,3.0,7.1]){box([x,1.85,z],[.10,1.47,1.85],metal,'metal');box([x+side*.065,1.85,z],[.05,1.26,1.66],dark);box([x+side*.10,1.85,z],[.027,1.12,1.52],glazing,'metal');}
+  for(const z of [-6.2,-2.05,5.08,9.0]){box([x,1.65,z],[.12,2.50,1.77],metal,'metal');for(const dz of [-.44,.44]){box([x+side*.077,1.94,z+dz],[.035,.95,.68],dark);box([x+side*.10,1.94,z+dz],[.02,.81,.58],glazing,'metal');}box([x+side*.102,1.60,z],[.015,2.4,.023],dark);}
+  for(const z of [-9.7,-7.16,-5.19,-3.19,-.97,.97,1.87,4.06,6.09,8.13,9.89])box([x,1.85,z],[.12,1.68,.25],metal,'metal');
+  for(let y=.62;y<=1.1;y+=.105)if(lineId==='2')for(const [a,b] of [[-9.85,-.96],[.96,9.85]])box([x+side*.071,y,(a+b)/2],[.028,.025,b-a],metal,'metal');
+  box([x+side*.065,2.98,0],[.036,.09,19.78],lineId==='2'?metal:c.red,'metal');
+  // Far-side boarding opening remains closed visually.
+  if(side===1)box([x,1.62,0],[.12,2.5,1.85],metal,'metal');
+ }
+ for(const z of [-9.96,9.96]){box([0,1.73,z],[2.78,2.74,.1],metal,'metal');box([0,2.03,z+Math.sign(z)*.065],[2.15,1.0,.035],dark);box([0,2.03,z+Math.sign(z)*.09],[1.96,.87,.015],glazing,'metal');}
+ for(const x of [-1.05,1.05])for(const z of [-7,7])p.push({p:[x,.12,z],s:[.3,.17,.3],c:dark,shape:'tube',r:[0,0,Math.PI/2],finish:'metal'});
  return p;
 }

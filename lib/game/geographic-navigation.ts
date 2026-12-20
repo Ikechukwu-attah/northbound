@@ -1,6 +1,9 @@
 // Server and client share the same immutable offline pedestrian graph.
 // Compressed legacy map units are NEVER used as geographic metres.
 import source from '../../data/toronto/geographic-navigation.json';
+import {MAPPED_STATION} from './station-profiles';
+import {stopById} from './transit';
+import {transitInteriorCommand} from './transit-interiors';
 import type {GameState,Command} from './engine';
 import {entrance,placeById,distance,type Point} from './world';
 import {advanceLife,homePlace,lifeAction,requireNeeds} from './life';
@@ -30,7 +33,14 @@ export function geographicCommand(s:GameState,c:Command,now:number):string|null{
  const a=geographicArea(g.area)!;
  if(c.type==='geo_arrive'||c.type==='geo_cancel'){const w=g.walk;if(!w)throw new Error('No active geographic walk.');const f=geographicProgress(w,now);if(c.type==='geo_arrive'&&f<1)throw new Error('Finish walking to the destination first.');const point=geographicPosition(a,g,now);g.node=point.node;delete g.walk;const travelled=geoLength(a,w.path.slice(0,w.path.indexOf(g.node)+1));const elapsed=c.type==='geo_arrive'?w.minutes:Math.ceil(w.minutes*travelled/geoLength(a,w.path));if(elapsed)advanceLife(s,elapsed);return c.type==='geo_cancel'?'Stopped on the sidewalk.':'Arrived on the sidewalk.';}
  if(g.walk)throw new Error('Finish or stop your street walk first.');
- if(c.type==='geo_walk'){requireNeeds(s,{type:'walk'});const target=c.id?a.doors.find(d=>d.place===c.id)?.node:c.point&&Array.isArray(c.point)&&c.point.length===2&&c.point.every(Number.isFinite)?geoNearest(a,c.point):undefined;if(target===undefined||target<0)throw new Error('Select a connected sidewalk or building doorway.');if(target===g.node)throw new Error('You are already here.');const path=geographicPath(a,g.node,target),metres=geoLength(a,path),slow=s.needs.energy<20?2:1;g.walk={path,startedAt:now,seconds:Math.max(.3,metres/3.4*slow),minutes:Math.max(1,Math.ceil(metres/80)*slow)};return 'Walking along connected sidewalks.';}
+ if(c.type==='geo_transit'){
+  if(a.id!==MAPPED_STATION.area||g.node!==MAPPED_STATION.node)throw new Error('Walk to the Coxwell station approach first.');
+  if(!c.id||c.id===MAPPED_STATION.stop||!stopById(c.id))throw new Error('Choose a different TTC stop.');
+  s.position=stopById(MAPPED_STATION.stop)!.point;delete s.geo;
+  const result=transitInteriorCommand(s,{type:'transit',mode:'playable',origin:MAPPED_STATION.stop,id:c.id},now);
+  if(s.transit)s.transit.mappedOrigin={area:a.id,node:g.node,originPlace:g.originPlace};return result;
+ }
+ if(c.type==='geo_walk'){requireNeeds(s,{type:'walk'});const target=c.id==='station:coxwell'&&a.id===MAPPED_STATION.area?MAPPED_STATION.node:c.id?a.doors.find(d=>d.place===c.id)?.node:c.point&&Array.isArray(c.point)&&c.point.length===2&&c.point.every(Number.isFinite)?geoNearest(a,c.point):undefined;if(target===undefined||target<0)throw new Error('Select a connected sidewalk or building doorway.');if(target===g.node)throw new Error('You are already here.');const path=geographicPath(a,g.node,target),metres=geoLength(a,path),slow=s.needs.energy<20?2:1;g.walk={path,startedAt:now,seconds:Math.max(.3,metres/3.4*slow),minutes:Math.max(1,Math.ceil(metres/80)*slow)};return 'Walking along connected sidewalks.';}
  if(c.type==='geo_building'||c.type==='geo_leave'){const d=a.doors.find(d=>d.place===c.id&&d.node===g.node);if(!d)throw new Error('Walk to the marked entrance first.');const p=placeById(d.place);if(!p)throw new Error('Unknown building.');if(c.type==='geo_building'&&!accessibleDoor(s,d))throw new Error('This building is not available to your character.');s.position=entrance(p);s.location=p.id;s.district=p.district;if(!s.visitedPlaces.includes(p.id))s.visitedPlaces.push(p.id);if(c.type==='geo_leave'){delete s.geo;return 'Returned to the city map at '+p.name+'.';}return interiorCommand(s,{type:'enter_'+d.kind,id:d.place},now)!;}
  if(c.type==='geo_rest'){advanceLife(s,60);s.needs.energy=Math.min(100,s.needs.energy+30);s.needs.fun=Math.min(100,s.needs.fun+10);return 'Rested safely off the road for one game hour.';}
  if(c.type==='appearance'||c.type==='wait'){requireNeeds(s,c);return lifeAction(s,c);}

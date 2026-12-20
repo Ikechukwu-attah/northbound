@@ -1,11 +1,12 @@
 'use client';
 import {Component,Suspense,useEffect,useMemo,useRef,type ReactNode} from 'react';
-import {useLoader,useThree} from '@react-three/fiber';
+import {useLoader,useThree,useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
+import {vehiclePoint,type Vehicle} from '@/lib/game/roads';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 
-export const DETAIL_PARTS={props:1,sofa_02:1,dining_chair_02:2,accessories:3} as const;
+export const DETAIL_PARTS={props:1,sofa_02:1,dining_chair_02:2,accessories:3,vehicles:2} as const;
 export type DetailAsset=keyof typeof DETAIL_PARTS;
 type Asset=DetailAsset;
 class DetailLoader extends THREE.Loader<GLTF>{
@@ -42,8 +43,8 @@ export function usePbr(name:string,repeat:[number,number],enabled=true){
 }
 /** Draw many copies with the geometry/materials from a bounded Blender export.
  * Instance transforms are derived from the source model, not inferred collision. */
-export function DetailInstances({name,poses}:{name:string;poses:{x:number;z:number;yaw:number;scale:number}[]}){
- const scene=useDetail('props');
+export function DetailInstances({name,poses,asset='props'}:{name:string;asset?:DetailAsset;poses:{x:number;z:number;yaw:number;scale:number}[]}){
+ const scene=useDetail(asset);
  const templates=useMemo(()=>{const src=scene.getObjectByName(name);if(!src)return [];scene.updateMatrixWorld(true);const v: {geometry:THREE.BufferGeometry;material:THREE.Material|THREE.Material[];matrix:THREE.Matrix4}[]=[];src.traverse(o=>{if(o instanceof THREE.Mesh)v.push({geometry:o.geometry,material:o.material,matrix:o.matrixWorld.clone()})});return v},[scene,name]);
  const matrices=useMemo(()=>poses.map(p=>{const o=new THREE.Object3D();o.position.set(p.x,.04,p.z);o.rotation.y=p.yaw;o.scale.setScalar(p.scale);o.updateMatrix();return o.matrix.clone()}),[poses]);
  return <group dispose={null}>{templates.map((t,i)=><Batch key={i} template={t} matrices={matrices}/>)}</group>;
@@ -51,4 +52,15 @@ export function DetailInstances({name,poses}:{name:string;poses:{x:number;z:numb
 function Batch({template,matrices}:{template:{geometry:THREE.BufferGeometry;material:THREE.Material|THREE.Material[];matrix:THREE.Matrix4};matrices:THREE.Matrix4[]}){
  const ref=useRef<THREE.InstancedMesh>(null);const {invalidate}=useThree();useEffect(()=>{if(!ref.current)return;const m=new THREE.Matrix4();matrices.forEach((v,i)=>ref.current!.setMatrixAt(i,m.multiplyMatrices(v,template.matrix)));ref.current.instanceMatrix.needsUpdate=true;ref.current.computeBoundingSphere();invalidate()},[template,matrices,invalidate]);
  return matrices.length?<instancedMesh ref={ref} args={[template.geometry,template.material,matrices.length]} castShadow receiveShadow dispose={null}/>:null;
+}
+
+/** Existing traffic simulation remains authoritative; GLB render scale respects its compressed collision envelope. */
+export function RealVehicleTraffic({vehicles}:{vehicles:Vehicle[]}){
+ const scene=useDetail('vehicles');const templates=useMemo(()=>{scene.updateMatrixWorld(true);return ['car-white','car-slate','car-red-suv','ttc-bus','ttc-streetcar'].flatMap((name,i)=>{const source=scene.getObjectByName(name),parts:{geometry:THREE.BufferGeometry;material:THREE.Material|THREE.Material[];matrix:THREE.Matrix4}[]=[];source?.traverse(o=>{if(o instanceof THREE.Mesh)parts.push({geometry:o.geometry,material:o.material,matrix:o.matrixWorld.clone()})});const fleet=vehicles.filter(v=>i<3?v.kind==='car'&&v.id%3===i:v.kind===(i===3?'bus':'streetcar'));return parts.map(part=>({name,part,fleet,i}));});},[scene,vehicles]);
+ return <group dispose={null}>{templates.map((t,i)=><MovingBatch key={i} {...t}/>)}</group>;
+}
+function MovingBatch({part,fleet,i}:{part:{geometry:THREE.BufferGeometry;material:THREE.Material|THREE.Material[];matrix:THREE.Matrix4};fleet:Vehicle[];i:number}){
+ const ref=useRef<THREE.InstancedMesh>(null);const {dummy,matrix}=useMemo(()=>({dummy:new THREE.Object3D(),matrix:new THREE.Matrix4()}),[]);
+ useFrame(()=>{if(!ref.current)return;for(let j=0;j<fleet.length;j++){const v=fleet[j],p=vehiclePoint(v);dummy.position.set(p[0],0,p[1]);dummy.rotation.y=(v.axis==='x'?v.direction*Math.PI/2:v.direction===1?0:Math.PI)+(i<3?Math.PI:0);dummy.scale.set(i<3?.60:i===3?.455:.43,i<3?.74:.49,v.length/(i<3?(i===2?4.62:4.55):i===3?12.1:30.2));dummy.updateMatrix();ref.current.setMatrixAt(j,matrix.multiplyMatrices(dummy.matrix,part.matrix));}ref.current.instanceMatrix.needsUpdate=true;});
+ return fleet.length?<instancedMesh ref={ref} args={[part.geometry,part.material,fleet.length]} frustumCulled={false} dispose={null}/>:null;
 }
