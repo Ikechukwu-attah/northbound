@@ -7,6 +7,8 @@ import {BrowserCanvas} from './BrowserRenderer';
 import {SceneEnvironment,usePbr} from './PhotorealAssets';
 import TorontoStreetDetails from './TorontoStreetDetails';
 import MappedStreetRails from './MappedStreetRails';
+import StreetSignals from './StreetSignals';
+import {streetFurniture} from '@/lib/game/street-furniture';
 import {mappedStreetcars} from '@/lib/game/mapped-transit';
 import {daylightAt} from '@/lib/game/solar';
 import {MAPPED_STATION} from '@/lib/game/station-profiles';
@@ -15,7 +17,7 @@ import GeographicWalker,{type GeographicPlay} from './GeographicWalker';
 import type {GameState,Command} from '@/lib/game/engine';
 import {availableGeographicEntries,accessibleDoor,geographicArea,geoAtNode,geoWalkMetres} from '@/lib/game/geographic-navigation';
 import {createTorontoMaterials,facadeStyle} from './toronto-materials';
-import {buildingAtTriangle,loadRealArea,streetSignPositions,streetCamera,validateManifest,type AreaSummary,type RealArea,type RealBuilding,type RealManifest} from '@/lib/game/real-toronto';
+import {buildingAtTriangle,loadRealArea,streetCamera,validateManifest,type AreaSummary,type RealArea,type RealBuilding,type RealManifest} from '@/lib/game/real-toronto';
 
 function BuildingMeshes({area,onBuilding,quality}:{area:RealArea;onBuilding:(b:RealBuilding)=>void;quality:boolean}){
  const {invalidate}=useThree();const materials=useMemo(()=>quality?createTorontoMaterials(invalidate):null,[quality,invalidate]);
@@ -78,21 +80,7 @@ function RoadSurface({area,quality}:{area:RealArea;quality:boolean}){
  return <mesh geometry={geometry} receiveShadow><meshStandardMaterial attach="material-0" {...asphalt} color={quality?'#d1d1d1':'#4e5357'} roughness={.94} normalScale={new THREE.Vector2(.4,.4)} vertexColors side={THREE.DoubleSide}/><meshStandardMaterial attach="material-1" {...concrete} color="#e0dedb" roughness={.94} normalScale={new THREE.Vector2(.4,.4)} vertexColors side={THREE.DoubleSide}/><meshStandardMaterial attach="material-2" vertexColors roughness={.92} side={THREE.DoubleSide}/></mesh>;
 }
 function StreetLamps({area}:{area:RealArea}){
- const positions=useMemo(()=>{
-  // Municipal source footprints are used as a conservative exclusion zone.
-  // Lamp placement is illustrative, not a surveyed street-furniture inventory.
-  const bounds=area.buildings.map(b=>{let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(let k=b[5]*3;k<(b[5]+b[6])*3;k++){const index=area.indices[k]*3,x=area.vertices[index]*area.unit,z=area.vertices[index+2]*area.unit;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}return {minX,minZ,maxX,maxZ}});
-  const segments=area.roads.filter(r=>r.code>=201200&&r.code<=201500&&r.name).flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,width:r.width})));
-  const result:{x:number;z:number;yaw:number}[]=[];
-  const nearest=(x:number,z:number,a:number[],b:number[])=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)};
-  for(const s of segments){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz);if(length<18)continue;
-   for(let along=10;along<length-6;along+=32)for(const sign of [-1,1]){
-    const offset=s.width/2+1.05,x=s.a[0]+dx*along/length+sign*dz*offset/length,z=s.a[1]+dz*along/length-sign*dx*offset/length;
-    if(Math.abs(x)>area.radius-3||Math.abs(z)>area.radius-3||bounds.some(b=>x>b.minX-.65&&x<b.maxX+.65&&z>b.minZ-.65&&z<b.maxZ+.65)||segments.some(t=>t!==s&&nearest(x,z,t.a,t.b)<t.width/2+.5)||result.some(p=>Math.hypot(x-p.x,z-p.z)<23))continue;
-    result.push({x,z,yaw:Math.atan2(sign*dx/length,-sign*dz/length)});
-   }if(result.length>=180)break;
-  }return result;
- },[area]);
+ const positions=useMemo(()=>streetFurniture(area.id).lamps.map(l=>({x:l.point[0],z:l.point[1],yaw:l.yaw})),[area.id]);
  const poles=useRef<THREE.InstancedMesh>(null),arms=useRef<THREE.InstancedMesh>(null),heads=useRef<THREE.InstancedMesh>(null);
  const {invalidate}=useThree();
  useEffect(()=>{if(!poles.current||!arms.current||!heads.current)return;const dummy=new THREE.Object3D();positions.forEach((p,k)=>{dummy.position.set(p.x,4.0,p.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();poles.current!.setMatrixAt(k,dummy.matrix);const x=Math.sin(p.yaw),z=Math.cos(p.yaw);dummy.rotation.y=p.yaw;dummy.position.set(p.x+z*.55,7.98,p.z-x*.55);dummy.updateMatrix();arms.current!.setMatrixAt(k,dummy.matrix);dummy.position.set(p.x+z*1.16,7.94,p.z-x*1.16);dummy.updateMatrix();heads.current!.setMatrixAt(k,dummy.matrix);});for(const mesh of [poles.current,arms.current,heads.current]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}invalidate();},[positions,invalidate]);
@@ -104,9 +92,9 @@ function StreetNameplate({name,width}:{name:string;width:number}){
  useEffect(()=>()=>map.dispose(),[map]);
  return <><mesh position={[0,2.72,0]}><boxGeometry args={[width,.36,.065]}/><meshStandardMaterial color="#185184" metalness={.18} roughness={.43}/></mesh>{[-1,1].map(side=><mesh key={side} position={[0,2.72,side*.035]} rotation={[0,side===1?0:Math.PI,0]}><planeGeometry args={[width-.03,.34]}/><meshBasicMaterial map={map} toneMapped={false}/></mesh>)}</>;
 }
-function StreetNameSigns({area}:{area:RealArea}){
- const signs=useMemo(()=>streetSignPositions(area),[area]);
- return <group>{signs.map(s=><group key={s.roadId+':'+s.point.join(',')} position={[s.point[0],.08,s.point[1]]} rotation={[0,s.yaw,0]}><mesh position={[0,1.35,0]}><cylinderGeometry args={[.035,.048,2.7,10]}/><meshStandardMaterial color="#777f83" metalness={.52} roughness={.45}/></mesh><StreetNameplate name={s.name} width={s.width}/></group>)}</group>;
+function StreetNameSigns({area,labels}:{area:RealArea;labels:boolean}){
+ const signs=streetFurniture(area.id).signs;
+ return <group>{signs.map(s=><group key={s.roadId+':'+s.point.join(',')} position={[s.point[0],.08,s.point[1]]} rotation={[0,s.yaw,0]}><mesh position={[0,1.35,0]}><cylinderGeometry args={[.035,.048,2.7,10]}/><meshStandardMaterial color="#777f83" metalness={.52} roughness={.45}/></mesh>{labels?<StreetNameplate name={s.name} width={s.width}/>:<mesh position={[0,2.72,0]}><boxGeometry args={[s.width,.36,.065]}/><meshStandardMaterial color="#185184"/></mesh>}</group>)}</group>;
 }
 function UrbanGround({area,quality}:{area:RealArea;quality:boolean}){
  const size=Math.max(9000,area.radius*8),texture=usePbr('concrete_pavement_02',[size/4.6,size/4.6],quality);
@@ -125,8 +113,8 @@ function RealScene({area,labels,quality,onBuilding,play,welcome=false,reset=0}:{
  {quality&&<SceneEnvironment outdoor day={light}/>}<hemisphereLight args={['#dcecff','#807765',quality?.78:1.9]}/><ambientLight intensity={quality?.16:.25}/>
  <directionalLight ref={sun} position={[focus[0]-40,70,focus[1]+35]} color="#fff0db" intensity={quality?2.25*light+.10:2.7} castShadow={quality} shadow-mapSize={[2048,2048]} shadow-camera-left={-60} shadow-camera-right={60} shadow-camera-top={60} shadow-camera-bottom={-60} shadow-camera-far={220} shadow-normalBias={.035} shadow-bias={-.0003}/>
  <UrbanGround area={area} quality={quality}/>
- <RoadSurface area={area} quality={quality}/><MappedStreetRails area={area}/><TorontoStreetDetails area={area} focus={focus as [number,number]} quality={quality}/>{quality&&<StreetLamps area={area}/>}<BuildingMeshes area={area} quality={quality} onBuilding={onBuilding}/>
- {labels&&<StreetNameSigns area={area}/>}
+ <RoadSurface area={area} quality={quality}/><MappedStreetRails area={area}/><TorontoStreetDetails area={area} focus={focus as [number,number]} quality={quality}/><StreetLamps area={area}/><StreetSignals area={area.id}/><BuildingMeshes area={area} quality={quality} onBuilding={onBuilding}/>
+ <StreetNameSigns area={area} labels={labels}/>
  {play&&<GeographicWalker play={play} controls={controls} area={area} reset={reset}/>}
  </>;
 }
@@ -154,7 +142,7 @@ export default function RealTorontoView({initialDistrict,onClose,quality,game,bu
    {area&&building&&!active&&<aside className="real-toronto-building"><button onClick={()=>setBuilding(null)} aria-label="Close building details">×</button><strong>Municipal building {building[0]}</strong><span>{building[1].toLocaleString(undefined,{maximumFractionDigits:1})} m source model height</span>{building[2]!==null&&<span>Recorded height: {building[2].toLocaleString(undefined,{maximumFractionDigits:1})} m</span>}<small>City of Toronto 3D Massing · 2026</small></aside>}
   </div>
   {active&&nav&&game?<div className="geo-actions"><div>{active.walk?<><strong>Walking {Math.round(geoWalkMetres(nav,active.walk))} m</strong><button disabled={busy} onClick={()=>command({type:"geo_cancel"})}>Stop walk</button></>:<strong>Hold WASD or arrow keys to move freely. Tap open ground to walk. Green markers are entrances.</strong>}</div><div>{nav.doors.map(d=><div key={d.place}><span>{d.label}</span>{geoAtNode(nav,active,d.node)?<>{accessibleDoor(game,d)&&<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_building",id:d.place})}>Enter building</button>}<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_leave",id:d.place})}>Return to city map</button></>:<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_walk",id:d.place})}>Walk to door</button>}</div>)}{nav.id===MAPPED_STATION.area&&<div><span>Coxwell TTC station approach</span>{geoAtNode(nav,active,MAPPED_STATION.node)?<><select aria-label="TTC destination" value={ttcDestination} onChange={e=>setTtcDestination(e.target.value)}>{STOPS.filter(s=>s.id!==MAPPED_STATION.stop).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button disabled={busy||!!active.walk} onClick={()=>command({type:'geo_transit',id:ttcDestination})}>Visit station & ride TTC</button></>:<button disabled={busy||!!active.walk} onClick={()=>command({type:'geo_walk',id:'station:coxwell'})}>Walk to station</button>}</div>}</div>{actionError&&<p role="alert">{actionError}</p>}</div>:<div className="geo-actions">{entries.filter(e=>e.area===selected).map(e=><button key={e.door.place} disabled={busy||!area} className="real-toronto-close" onClick={()=>command({type:"geo_enter",id:e.door.place})}>Walk real streets from {e.door.label}</button>)}{!entries.some(e=>e.area===selected)&&<>{game&&publicDoor?<button className="real-toronto-close" disabled={busy||!!game.journey||!!game.transit||!!game.interior} onClick={async()=>{if(await send({type:"walk",id:publicDoor.place}))onClose();else setActionError("Travel is not available right now. Check your needs or use TTC from the city map.");}}>Walk to {publicDoor.label}</button>:<span>Start a game to visit this neighbourhood.</span>}{game&&publicDoor&&<span>Travel uses the city map and game time. At the entrance, select Walk mapped streets.</span>}</>}{actionError&&<p role="alert">{actionError}</p>}</div>}
-  <footer className="real-toronto-footer"><div>{area?<strong>{area.buildings.length.toLocaleString()} source buildings · {area.roads.length} road/rail/path segments</strong>:<strong>Geographic preview</strong>}<p>Actual source meshes and road positions; architectural material and street-furniture approximations, estimated road widths and flattened terrain. Traffic follows simulated road lanes. {active?"Free walking uses source building collision bounds; automated entrance routes use the sidewalk graph. Interiors are fictional.":"All ten sampled neighbourhoods have playable sidewalks and at least one working interior. Travel between samples on the city map."}</p></div><a href="https://open.toronto.ca/open-data-licence/" target="_blank" rel="noreferrer">Contains information licensed under the Open Government Licence – Toronto.</a></footer>
+  <footer className="real-toronto-footer"><div>{area?<strong>{area.buildings.length.toLocaleString()} source buildings · {area.roads.length} road/rail/path segments</strong>:<strong>Geographic preview</strong>}<p>Actual source meshes and road positions; architectural material and street-furniture approximations, estimated road widths and flattened terrain. Traffic follows simulated road lanes and signal phases; signal positions and timing are illustrative. {active?"Free walking uses source building and street-post collision bounds; automated entrance routes use the sidewalk graph. Interiors are fictional.":"All ten sampled neighbourhoods have playable sidewalks and at least one working interior. Travel between samples on the city map."}</p></div><a href="https://open.toronto.ca/open-data-licence/" target="_blank" rel="noreferrer">Contains information licensed under the Open Government Licence – Toronto.</a></footer>
  </div>;
 }
 

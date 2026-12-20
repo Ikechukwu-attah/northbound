@@ -1,5 +1,6 @@
 import source from '../../data/toronto/geographic-collision.json';
 import type {Point} from './world';
+import {streetPoles} from './street-furniture';
 type Box=[number,number,number,number];
 type Collision={radius:number;boxes:Box[]};
 const areas=source as unknown as Record<string,Collision>;
@@ -12,7 +13,7 @@ export const finiteStreetPoint=(v:unknown):v is Point=>Array.isArray(v)&&v.lengt
 export const streetDistance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function buckets(id:string){
  let result=cache.get(id);if(result)return result;
- result=new Map();for(const b of areas[id]?.boxes||[]){for(let x=Math.floor((b[0]-1)/CELL);x<=Math.floor((b[2]+1)/CELL);x++)for(let z=Math.floor((b[1]-1)/CELL);z<=Math.floor((b[3]+1)/CELL);z++){const k=x+','+z,list=result.get(k)||[];list.push(b);result.set(k,list)}}cache.set(id,result);return result;
+ result=new Map();for(const b of [...(areas[id]?.boxes||[]),...streetPoles(id).map(({point:[x,z],radius:r}):Box=>[x-r,z-r,x+r,z+r])]){for(let x=Math.floor((b[0]-1)/CELL);x<=Math.floor((b[2]+1)/CELL);x++)for(let z=Math.floor((b[1]-1)/CELL);z<=Math.floor((b[3]+1)/CELL);z++){const k=x+','+z,list=result.get(k)||[];list.push(b);result.set(k,list)}}cache.set(id,result);return result;
 }
 function within(id:string,p:Point,margin=PERSON_RADIUS){const a=areas[id];return !!a&&finiteStreetPoint(p)&&Math.max(Math.abs(p[0]),Math.abs(p[1]))<=a.radius;}
 function segmentHitsBox(a:Point,b:Point,box:Box,margin:number){
@@ -24,7 +25,7 @@ function segmentHitsBox(a:Point,b:Point,box:Box,margin:number){
  }
  return enter<1&&exit>0;
 }
-/** Both endpoints and the entire swept path must stay outside solid buildings.
+/** Both endpoints and the entire swept path must stay outside solid buildings and the rendered street fixtures.
  * Conservative source bounds are shared by client prediction and the save engine. */
 export function freeStreetSegment(id:string,from:Point,to:Point,margin=PERSON_RADIUS){
  if(!within(id,from,margin)||!within(id,to,margin))return false;

@@ -3,7 +3,7 @@ import {useMemo,useEffect,useRef,type RefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {RealArea,GeoPoint} from '@/lib/game/real-toronto';
-import {mappedTraffic,movingTrafficPose,type TrafficVehicle,type MovingPose} from '@/lib/game/mapped-traffic';
+import {mappedTraffic,movingTrafficPose,signalStops,startTraffic,stepTraffic,trafficProgressPose,type TrafficVehicle,type MovingPose} from '@/lib/game/mapped-traffic';
 import {geographicArea} from '@/lib/game/geographic-navigation';
 import trees from '@/data/toronto/trees.json';
 import {DetailFallback,DetailInstances,useDetail} from './PhotorealAssets';
@@ -49,8 +49,9 @@ function MovingVehicles({fleet,poses}:{fleet:TrafficVehicle[];poses:Poses}){
 function Traffic({area}:{area:RealArea}){
  const fleet=useMemo(()=>mappedTraffic(area),[area]);
  const elapsed=useRef(0),poses=useRef<MovingPose[]>(fleet.map(v=>movingTrafficPose(v,0)));
- useEffect(()=>{elapsed.current=0;poses.current=fleet.map(v=>movingTrafficPose(v,0))},[fleet]);
- useFrame((_,delta)=>{elapsed.current+=Math.min(.1,Math.max(0,delta));poses.current=fleet.map(v=>movingTrafficPose(v,elapsed.current))},-1);
+ const stops=useMemo(()=>fleet.map(v=>signalStops(area.id,v)),[fleet,area.id]);const drive=useRef(fleet.map(startTraffic));
+ useEffect(()=>{elapsed.current=0;drive.current=fleet.map(startTraffic);poses.current=fleet.map(v=>movingTrafficPose(v,0))},[fleet]);
+ useFrame((_,delta)=>{elapsed.current+=Math.min(.1,Math.max(0,delta));const dt=Math.min(.1,Math.max(0,delta));if(dt>0){drive.current=stepTraffic(fleet,drive.current,stops,_.clock.elapsedTime,dt);poses.current=fleet.map((v,i)=>trafficProgressPose(v,drive.current[i].progress))}},-1);
  return <><MovingVehicles fleet={fleet} poses={poses}/>{fleet.map((v,i)=>v.kind==='streetcar'?<StreetcarHeadsign key={v.id} route={v.route} poses={poses} index={i}/>:null)}</>
 }
 export default function TorontoStreetDetails({area,focus,quality=true}:{area:RealArea;focus:GeoPoint;quality?:boolean}){

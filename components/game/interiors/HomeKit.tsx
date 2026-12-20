@@ -79,7 +79,7 @@ function NewFurnishing({o,asset,name,size,onObject,onHover}:{o:Furniture;asset:D
  const source=useDetail(asset).getObjectByName(name);
  const clone=useMemo(()=>{if(!source)return null;const model=source.clone(true);model.traverse(n=>{if(n instanceof THREE.Mesh){n.castShadow=true;n.receiveShadow=true}});return model},[source]);
  if(!clone)return null;
- return <group dispose={null} position={[o.x,0,o.z]} scale={[o.width/size[0],({stove:.72,sink:.72,table:.65,sofa:.83,chair:.82} as Record<string,number>)[o.kind]||1,o.depth/size[1]]} rotation={[0,o.rotation||0,0]} onClick={e=>{e.stopPropagation();if(o.use&&e.delta<5)onObject(o.id)}} onPointerOver={()=>onHover(o.use?o.id:null)} onPointerOut={()=>onHover(null)}><primitive object={clone}/></group>;
+ return <group dispose={null} position={[o.x,0,o.z]} scale={[o.width/size[0],({stove:.72,sink:.72,table:.65,sofa:.83,chair:.82} as Record<string,number>)[o.kind]||1,o.depth/size[1]]} rotation={[0,(o.rotation||0)+(name==='detail-sofa'?Math.PI:0),0]} onClick={e=>{e.stopPropagation();if(o.use&&e.delta<5)onObject(o.id)}} onPointerOver={()=>onHover(o.use?o.id:null)} onPointerOut={()=>onHover(null)}><primitive object={clone}/></group>;
 }
 const NEW_HOME:Partial<Record<Furniture['kind'],{asset:DetailAsset;name:string;size:[number,number]}>>={
  stove:{asset:'props',name:'detail-stove',size:[1.5,1.4]},sink:{asset:'props',name:'detail-sink',size:[1.5,1.4]},table:{asset:'props',name:'detail-table',size:[2.3,1.6]},sofa:{asset:'sofa_02',name:'detail-sofa',size:[3,1.35]},chair:{asset:'dining_chair_02',name:'detail-chair',size:[.9,.9]},plant:{asset:'accessories',name:'accessory-plant',size:[.65,.65]}

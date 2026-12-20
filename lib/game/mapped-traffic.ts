@@ -1,4 +1,5 @@
 import type {RealArea,GeoPoint,RealRoad} from './real-toronto';
+import {signalColour,streetFurniture,type Junction} from './street-furniture';
 import {FLEXITY_LENGTH,TRACK_OFFSET,mappedStreetcars,streetcarRoute} from './mapped-transit';
 export type TrafficPath={id:string;name:string;width:number;points:GeoPoint[];distances:number[];length:number};
 export type TrafficVehicle={id:string;kind:'car'|'bus'|'streetcar';model:string;path:TrafficPath;direction:1|-1;offset:number;length:number;speed:number;phase:number;route?:string};
@@ -43,8 +44,13 @@ function nearest(path:TrafficPath,x:number,z:number){
 const modulo=(x:number,n:number)=>((x%n)+n)%n;
 /** Traffic travels in a lane at metres per second. At the end of a sampled
  * corridor it leaves the simulated area before another vehicle is spawned. */
+const trafficSpan=(v:TrafficVehicle)=>v.path.length-v.length-2;
+const trafficCycle=(v:TrafficVehicle)=>trafficSpan(v)+Math.max(12,v.length);
 export function movingTrafficPose(v:TrafficVehicle,seconds:number):MovingPose{
- const margin=v.length/2+1,span=v.path.length-2*margin,gap=Math.max(12,v.length),progress=modulo(v.phase+seconds*v.speed,span+gap);
+ return trafficProgressPose(v,modulo(v.phase+seconds*v.speed,trafficCycle(v)));
+}
+export function trafficProgressPose(v:TrafficVehicle,progress:number):MovingPose{
+ const margin=v.length/2+1,span=trafficSpan(v);
  const visible=progress<=span;
  const along=v.direction===1?margin+Math.min(span,progress):v.path.length-margin-Math.min(span,progress);
  const {point,dx,dz}=at(v.path,along),tx=dx*v.direction,tz=dz*v.direction;
@@ -78,4 +84,49 @@ export function mappedTraffic(area:RealArea):TrafficVehicle[]{
   if(carCount>=28)break;
  }
  return fleet;
+}
+
+export type SignalStop={progress:number;junction:Junction;group:number};
+export function signalStops(area:string,v:TrafficVehicle):SignalStop[]{
+ const stops:SignalStop[]=[];
+ for(const junction of streetFurniture(area).signals){
+  const group=junction.roads.findIndex(name=>name===v.path.name);if(group<0)continue;
+  const near=nearest(v.path,...junction.centre);if(near.distance>1.3)continue;
+  const margin=v.length/2+1,fromStart=v.direction===1?near.s:v.path.length-near.s;
+  // Stop the vehicle's front before the intersecting roadway and leave a crossing.
+  const progress=fromStart-margin-junction.widths[1-group]/2-2-v.length/2;
+  if(progress>=0&&progress<trafficSpan(v))stops.push({progress,junction,group});
+ }
+ return stops.sort((a,b)=>a.progress-b.progress);
+}
+type Drive={progress:number;speed:number};
+export function startTraffic(v:TrafficVehicle):Drive{return {progress:modulo(v.phase,trafficCycle(v)),speed:v.speed};}
+/** Advance along source lanes. Red/amber signals constrain progress; following
+ * distance is enforced on each simulated lane without changing its centreline. */
+export function stepTraffic(fleet:TrafficVehicle[],states:Drive[],stops:SignalStop[][],seconds:number,dt:number):Drive[]{
+ const order=fleet.map((v,i)=>({v,i})).sort((a,b)=>states[b.i].progress-states[a.i].progress);
+ const next=states.map(s=>({...s}));
+ for(const {v,i} of order){
+  const state=states[i],span=trafficSpan(v),cycle=trafficCycle(v);let limit=Infinity;
+  if(state.progress<=span){
+   for(const stop of stops[i]){
+    if(stop.progress<state.progress-.001)continue;
+    const colour=signalColour(stop.junction,stop.group,seconds),distance=stop.progress-state.progress;
+    // On amber, proceed only if normal braking would be unsafe.
+    if(colour==='red'||colour==='amber'&&distance>=state.speed*state.speed/7)limit=Math.min(limit,Math.max(0,distance));
+   }
+   for(let k=0;k<fleet.length;k++){
+    const w=fleet[k];if(k===i||w.path!==v.path||w.direction!==v.direction||Math.abs(w.offset-v.offset)>.7)continue;
+    const lead=states[k].progress+(w.length-v.length)/2;
+    if(lead>state.progress&&states[k].progress<=trafficSpan(w))limit=Math.min(limit,Math.max(0,next[k].progress+(w.length-v.length)/2-state.progress-(w.length+v.length)/2-2.5));
+   }
+  }else{
+   // Do not re-enter the sampled road directly on a waiting car.
+   for(let k=0;k<fleet.length;k++){const w=fleet[k];if(k!==i&&w.path===v.path&&w.direction===v.direction&&Math.abs(w.offset-v.offset)<.7&&states[k].progress<Math.max(w.length,v.length)+2.5&&state.progress+v.speed*dt>=cycle)limit=0;}
+  }
+  const target=Math.min(v.speed,Math.sqrt(2*3.5*limit)),speed=Math.min(target,state.speed+2.4*dt);
+  const travel=Math.min(limit,speed*dt);
+  next[i]={progress:modulo(state.progress+travel,cycle),speed:travel/dt||0};
+ }
+ return next;
 }

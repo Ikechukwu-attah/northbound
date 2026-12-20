@@ -64,3 +64,9 @@ test('all named cafes have new service and seating furniture and connected valid
   for(const target of [layout.door,...layout.objects.filter(o=>o.use).map(o=>o.use)]){const path=i.interiorPath(layout.door,target,nav);assert.deepEqual(path.at(-1),target);}
  }
 });
+
+test('living room sofa detail uses the corrected asset facing while fallback layout and interaction face the TV',()=>{
+ const kit=fs.readFileSync(path.resolve(__dirname,'../components/game/interiors/HomeKit.tsx'),'utf8');
+ assert.match(kit,/name==='detail-sofa'\?Math\.PI:0/);
+ assert.match(kit,/box\(0,1\.05,\.5,o\.width,\.8,\.25,accent\)/);
+});

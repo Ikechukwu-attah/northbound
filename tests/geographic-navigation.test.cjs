@@ -77,3 +77,18 @@ test('swept building collision blocks crossings and map-edge escapes; free dista
  for(let i=0;i<158;i++)s=move(s,i%2?p:q);
  assert.equal(s.minutes,mins+1);assert.ok(s.geo.freeMetres<1);
 });
+
+test('all rendered sign, lamp and traffic-signal posts are solid without obstructing any entrance or walk route',()=>{
+ const fixtures=require(dest+'/street-furniture.js');
+ let count=0;
+ for(const a of g.geographicAreas){
+  const f=fixtures.streetFurniture(a.id);assert.ok(f.signals.length>0,a.id+' has traffic lights');
+  for(const pole of fixtures.streetPoles(a.id)){
+   count++;const [x,z]=pole.point;
+   assert.equal(roam.validFreeStreetPoint(a.id,pole.point),false,a.id+' pole blocks player');
+   const from=[x-.6,z],to=[x+.6,z];assert.equal(roam.freeStreetSegment(a.id,from,to),false);
+   if(roam.validFreeStreetPoint(a.id,from))assert.equal(roam.freeStreetSegment(a.id,from,roam.slideStreetStep(a.id,from,1.2,0)),true);
+  }
+ }
+ assert.ok(count>1000);
+});

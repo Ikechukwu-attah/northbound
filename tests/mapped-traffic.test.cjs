@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),zlib=require('node:zlib');
 const root=path.resolve(__dirname,'..'),dir=root+'/work/mapped-traffic-test';fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(dir+'/package.json','{"type":"commonjs"}');
-for(const f of ['mapped-traffic','mapped-transit'])fs.writeFileSync(dir+'/'+f+'.js',ts.transpileModule(fs.readFileSync(root+'/lib/game/'+f+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText);
+for(const f of ['mapped-traffic','mapped-transit','street-furniture'])fs.writeFileSync(dir+'/'+f+'.js',ts.transpileModule(fs.readFileSync(root+'/lib/game/'+f+'.ts','utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText);
 const {mappedTraffic,movingTrafficPose,trafficPaths}=require(dir+'/mapped-traffic.js');
 const {TRACK_OFFSET,FLEXITY_LENGTH}=require(dir+'/mapped-transit.js');
 const sources=JSON.parse(fs.readFileSync(root+'/public/toronto/manifest.json','utf8')).areas;
@@ -43,4 +43,41 @@ test('mapped meshes cannot display below slab, and traffic updates while the pla
  assert.match(view,/Math\.max\(9000,area\.radius\*8\)/);
  assert.match(view,/frameloop="always"/);
  assert.match(details,/useFrame\(\(_,delta\)=>\{elapsed\.current\+=/);
+});
+
+test('traffic signals cycle through green, amber and an all-red interval with no conflicting green',()=>{
+ const {streetFurniture,signalColour}=require(dir+'/street-furniture.js');
+ for(const summary of sources)for(const j of streetFurniture(summary.id).signals){
+  assert.ok(j.heads.some(h=>h.group===0)&&j.heads.some(h=>h.group===1));
+  for(let t=0;t<48;t+=.25){
+   const a=signalColour(j,0,t),b=signalColour(j,1,t);
+   if(a!=='red')assert.equal(b,'red');if(b!=='red')assert.equal(a,'red');
+  }
+  assert.equal(signalColour(j,0,0-j.offset),'green');
+  assert.equal(signalColour(j,0,18-j.offset),'amber');
+  assert.equal(signalColour(j,0,21-j.offset),'red');
+ }
+});
+test('moving traffic brakes at inferred red signals, queues and resumes on green',()=>{
+ const {signalStops,stepTraffic}=require(dir+'/mapped-traffic.js');
+ const {signalColour}=require(dir+'/street-furniture.js');
+ let matched=0;
+ for(const summary of sources){
+  const fleet=mappedTraffic(area(summary));
+  for(const v of fleet){
+   const stops=signalStops(summary.id,v);for(const stop of stops.filter(s=>s.progress>15)){
+    matched++;let clock=0;while(signalColour(stop.junction,stop.group,clock)!=='red')clock+=.25;
+    let states=[{progress:stop.progress-10,speed:5}];
+    // Fixed red phase lets us exercise stopping without phase changes.
+    for(let n=0;n<60;n++)states=stepTraffic([v],states,[[stop]],clock,.1);
+    assert.ok(states[0].progress<=stop.progress+.001);
+    assert.ok(states[0].progress>stop.progress-.05);
+    assert.ok(states[0].speed<.05);
+    while(signalColour(stop.junction,stop.group,clock)!=='green')clock+=.25;
+    for(let n=0;n<30;n++)states=stepTraffic([v],states,[[stop]],clock,.1);
+    assert.ok(states[0].progress>stop.progress+1);
+   }
+  }
+ }
+ assert.ok(matched>=20);
 });
