@@ -5,3 +5,9 @@ This branch is a standalone Vite SPA using the existing game UI, 3D assets, and 
 Run `pnpm run build:playtest`; publish `dist/playtest` to Netlify. The Netlify configuration uses Node 24 and a noindex directive. Test `node --test tests/playtest-local-save.test.cjs` for start, reload, command persistence, rejected actions, stale save revisions and storage failures.
 
 The latest TTC geometry is included. Visual and device QA is still necessary; this is a playtest build rather than a production replacement.
+
+## Mapped streets as the default
+
+The onboarding view now loads municipal Queen & Spadina meshes at street level. Supported local starts and arrivals use actual mapped pedestrian gateways automatically; older local saves receive a one-time visual migration at a valid existing gateway with their previous position, money and clock retained. Returning from a mapped doorway deliberately enters a citywide travel map. This avoids displaying the old miniature city as if it were the realistic map. Routes outside the ten sampled areas remain compressed simulation routes, shown on an overview rather than falsely rendered as exact 3D streets. Not every address is accessible; mapped building interiors remain fictional.
+
+The rebuilt Blender Flexity-inspired exterior uses approximately 30.186 m × 2.54 m proportions, five unequal body sections, a single front cab, door/window detailing and route-specific digital displays. The road-centreline source and named route corridors inform approximate double tracks and catenary; the vehicle poses align to inferred track centres without overlaps. These are simulated representative streetcars, not live vehicle locations. Engineering and visual reference: https://www.toronto.ca/ext/digital_comm/pdfs/engineering-construction-services/J1-Transportation-Report-v2.pdf (TTC Vehicle Engineering dimensions); https://www.ttc.ca/riding-the-ttc/TTC-Green-Initiatives (TTC streetcar photo).

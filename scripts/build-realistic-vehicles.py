@@ -109,27 +109,65 @@ def bus():
  box('Roof HVAC',(0,3.1,-2.8),(1.75,.24,3.0),paintwhite,.12)
  for i in range(10): box('HVAC grille',(0,3.25,-4+i*.25),(1.43,.015,.055),trim,.008)
 bus()
-# Original five-section low-floor streetcar based on TTC's Flexity form and livery.
+# Original Toronto Flexity-inspired single-ended five-section car, metric
+# (30.186 m bumper-to-bumper, 2.54 m body). TTC vehicle engineering report.
 parent('ttc-streetcar')
-for k,z in enumerate([-12,-6,0,6,12]):
- box('Articulated body',(0,1.7,z),(2.52,2.72,5.62),ttcred,.24);box('Roof cap',(0,3.02,z),(2.53,.32,5.61),paintwhite,.14);box('Glazing band',(0,2.03,z),(2.54,1.27,5.42),trim,.095)
- for s in [-1,1]:
-  for dz in [-1.82,0,1.82]:box('Passenger window',(s*1.29,2.05,z+dz),(.05,1.08,1.55),glass,.035)
-  box('White waistline',(s*1.31,1.19,z),(.022,.20,5.3),paintwhite,.01)
-  if k in [0,1,3,4] and s<0:
-   box('Double door',(s*1.33,1.55,z),(.07,2.24,1.32),trim,.025)
-   for dz in [-.33,.33]:box('Door glass',(s*1.38,1.74,z+dz),(.02,1.78,.55),glass,.017)
+bounds=[-15.093,-7.60,-3.50,3.50,7.60,15.093]
+for k in range(5):
+ lo,hi=bounds[k],bounds[k+1];z=(lo+hi)/2;length=hi-lo-.26
+ # Transverse shell sections taper at the ends and around the roof.
+ bodyLength=length-(.58 if k in [0,4] else 0)
+ bodyZ=z+(.29 if k==0 else -.29 if k==4 else 0)
+ box('White low-floor bodyside',(0,1.63,bodyZ),(2.50,2.65,bodyLength),paintwhite,.22)
+ box('Red skirt',(0,.57,bodyZ),(2.51,.57,bodyLength-.08),ttcred,.16)
+ box('Red roof shoulder',(0,2.95,bodyZ),(2.49,.21,bodyLength-.05),ttcred,.09)
+ box('Light gray roof',(0,3.10,bodyZ),(2.37,.26,bodyLength-.10),paintwhite,.10)
+ for side in [-1,1]:
+  box('Continuous charcoal glazing surround',(side*1.256,2.04,bodyZ),(.022,1.33,bodyLength-.16),trim,.008)
+  # Four pairs of curb-side passenger doors across articulated modules.
+  door=side<0 and k in [0,1,3,4]
+  dz=bodyZ+(.65 if k==4 else -.40 if k==0 else 0)
+  if door:
+   box('Flush double passenger doors',(side*1.259,1.49,dz),(.026,2.30,1.30),trim,.009)
+   for d in [-.33,.33]:
+    box('Passenger door tinted glass',(side*1.273,1.71,dz+d),(.012,1.60,.53),glass,.005)
+    box('Passenger door lower white panel',(side*1.273,.67,dz+d),(.012,.44,.53),paintwhite,.005)
+   box('Yellow threshold',(side*1.269,.40,dz),(.02,.055,1.25),amber,.006)
+  for j in range(max(2,int(bodyLength/1.45))):
+   count=max(2,int(bodyLength/1.45));step=(bodyLength-.24)/count;w=bodyZ-bodyLength/2+.12+(j+.5)*step
+   if door and abs(w-dz)<.66+step*.50:continue
+   box('Tinted passenger window',(side*1.267,2.06,w),(.013,1.13,step-.075),glass,.006)
+  box('Red sill stripe',(side*1.263,.94,bodyZ),(.014,.12,bodyLength-.18),ttcred,.005)
   if k in [0,2,4]:
-   for dz in [-1.0,1.0]:cyl('Steel wheel',(s*.87,.35,z+dz),.34,.17,brake)
- box('Roof electrical module',(0,3.21,z),(1.65,.24,2.9),chrome,.095)
-for z in [-9,-3,3,9]:
- for d in [-.20,-.10,0,.10,.20]:box('Rubber articulation',(0,1.72,z+d),(2.38,2.58,.08),rubber,.035)
-for s in [-1,1]:
- box('Rounded cab nose',(0,1.70,s*14.81),(2.30,2.63,.48),ttcred,.20);box('Wraparound front windshield',(0,2.03,s*15.06),(2.13,1.34,.08),glass,.11);box('Destination display',(0,2.83,s*15.06),(1.81,.30,.08),trim,.035)
- for x in [-.86,.86]:box('LED running light',(x,.92,s*15.07),(.29,.12,.055),light if s==1 else red,.035)
-box('Pantograph mount',(0,3.34,-3),(1.45,.14,1.3),trim,.04)
-for s in [-1,1]:beam('Pantograph',(s*.48,3.36,-3.6),(s*.20,4.45,-2.5),.06,chrome)
-box('Contact strip',(0,4.48,-2.5),(1.45,.075,.25),trim,.02)
+   for wheelz in [bodyZ-.91,bodyZ+.91]:
+    cyl('Steel rail wheel',(side*.75,.34,wheelz),.34,.16,brake)
+ if k in [0,2,4]:
+  box('Recessed roof equipment',(0,3.25,bodyZ),(1.52,.21,bodyLength*.47),chrome,.08)
+  for dz in [-.46,-.23,0,.23,.46]:
+   box('Roof ventilation louvers',(0,3.364,bodyZ+dz),(1.33,.024,.045),trim,.008)
+for z in bounds[1:-1]:
+ for d in [-.11,-.055,0,.055,.11]:
+  box('Flexible rubber bellows',(0,1.69,z+d),(2.38,2.58,.045),rubber,.014)
+# Shaped wraparound front: continuous windscreen with curved corner panels,
+# sloped roof and narrow red nose (no duplicate driver cab at the rear).
+for sign in [-1,1]:
+ z=sign*14.62
+ box('Tapered end shell',(0,1.62,z),(2.38,2.58,.85),ttcred,.23)
+ box('End white lower panel',(0,.80,sign*14.96),(2.06,.36,.15),paintwhite,.06)
+ box('Dark wraparound end glass',(0,2.04,sign*15.055),(2.13,1.26,.065),glass,.024)
+ for side in [-1,1]:
+  mesh('Wraparound corner glass',[(side*1.067,1.42,sign*15.085),(side*1.202,1.42,sign*14.55),(side*1.202,2.66,sign*14.55),(side*1.067,2.66,sign*15.085)],[(0,1,2,3)],glass)
+  box('End light cluster',(side*.84,.99,sign*15.076),(.23,.37,.032),trim,.012)
+  for yy in [.89,1.08]:box('LED light',(side*.84,yy,sign*15.095),(.16,.092,.018),light if sign==1 else red,.009)
+ if sign==1:
+  box('Front destination display',(0,2.81,15.06),(1.80,.25,.065),trim,.023)
+  box('Windscreen wiper',(.31,1.64,15.098),(.035,.43,.016),trim,.004, -.50)
+ else:box('Rear fleet-number panel',(0,2.81,-15.06),(.65,.20,.035),paintwhite,.01)
+box('Pantograph mount',(0,3.40,-3),(1.38,.12,1.26),trim,.04)
+for side in [-1,1]:
+ beam('Pantograph lower arm',(side*.40,3.46,-3.49),(side*.24,4.09,-2.25),.052,chrome)
+ beam('Pantograph upper arm',(side*.24,4.09,-2.25),(side*.35,4.68,-3.03),.046,chrome)
+box('Contact strip',(0,4.71,-3.03),(1.45,.075,.25),trim,.02)
 # Merge each material under each named root for efficient instanced drawing.
 for p in [o for o in bpy.context.scene.objects if o.type=='EMPTY']:
  groups=collections.defaultdict(list)
