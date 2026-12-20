@@ -27,6 +27,6 @@ test('mapped welcome is fixed, aerial navigation is removed, and only real playe
  assert.match(rig,/if\(!lookEnabled\)return/);
  assert.doesNotMatch(rig,/camera\.position\.(?:set|copy|add|sub)/);
  assert.match(walker,/camera\.position\.copy\(motor.desired\);controls\.target\.copy\(motor.target\);controls\.update\(\)/);
- assert.match(walker,/event\.delta>5/);
+ assert.match(walker,/Math\.hypot\(e\.clientX-before\.x,e\.clientY-before\.y\)>5/);assert.match(walker,/ray\.ray\.intersectPlane\(floor,hit\)/);
  assert.doesNotMatch(rig,/addEventListener\(['"]wheel/);
 });

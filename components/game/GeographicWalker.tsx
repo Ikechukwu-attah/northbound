@@ -2,7 +2,7 @@
 import {MAPPED_STATION} from '@/lib/game/station-profiles';
 import Html from './ProjectedHtml';
 import {useEffect,useMemo,useRef,useState,type RefObject} from 'react';
-import {useThree,useFrame,type ThreeEvent} from '@react-three/fiber';
+import {useThree,useFrame} from '@react-three/fiber';
 
 import * as THREE from 'three';
 import type {FixedStreetControl} from './FixedStreetCamera';
@@ -17,7 +17,7 @@ const directions:Record<string,[number,number]>={w:[0,1],a:[-1,0],s:[0,-1],d:[1,
 const samePoint=(a:Point,b:Point)=>streetDistance(a,b)<.005;
 
 export default function GeographicWalker({play,controls,area,reset=0}:{play:GeographicPlay;controls:FixedStreetControl;area:RealArea;reset?:number}){
- const {nav,game,send,busy,movementEnabled,touchKeys}=play,g=game.geo!;const avatar=useRef<THREE.Group>(null),last=useRef<THREE.Vector3|null>(null),yaw=useRef(0),{camera,invalidate}=useThree();
+ const {nav,game,send,busy,movementEnabled,touchKeys}=play,g=game.geo!;const avatar=useRef<THREE.Group>(null),last=useRef<THREE.Vector3|null>(null),yaw=useRef(0),{camera,invalidate,gl}=useThree();
  // Render a simulated facade door only where a source wall actually intersects
  // a short ray from the approach. Never show a free-standing fabricated doorway.
  const facadeDoors=useMemo(()=>{const result=new Map<string,{point:THREE.Vector3;yaw:number}>();const v=(i:number)=>new THREE.Vector3(...area.vertices.slice(i*3,i*3+3).map(x=>x*area.unit) as [number,number,number]);for(const d of nav.doors){if(d.building===null)continue;const b=area.buildings.find(b=>b[0]===d.building);if(!b)continue;const p=nav.nodes[d.node],origin=new THREE.Vector3(p[0],1.12,p[1]);let best=2.0;for(let i=b[5]*3;i<(b[5]+b[6])*3;i+=3){const a=v(area.indices[i]),c=v(area.indices[i+1]),e=v(area.indices[i+2]);if(Math.min(a.y,c.y,e.y)>1.12||Math.max(a.y,c.y,e.y)<1.12)continue;const normal=c.clone().sub(a).cross(e.clone().sub(a)).normalize();if(Math.abs(normal.y)>.2)continue;const dir=normal.clone().setY(0).normalize();if(dir.dot(origin.clone().sub(a))>0)dir.negate();const hit=new THREE.Ray(origin,dir).intersectTriangle(a,c,e,false,new THREE.Vector3());if(hit){const dist=origin.distanceTo(hit);if(dist<best){best=dist;const outward=dir.clone().negate();result.set(d.place,{point:hit.addScaledVector(outward,.09),yaw:Math.atan2(outward.x,outward.z)});}}}}return result},[nav,area]);
@@ -63,6 +63,26 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
   window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',visibility);
   return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',visibility);clear()};
  },[nav,touchKeys]);
+ // Raycast directly from the real canvas, not through other interactive
+ // scene meshes: pavement taps must work even when a facade or marker has
+ // its own pointer handlers. A drag remains a look gesture, not a walk.
+ useEffect(()=>{
+  const canvas=gl.domElement,ray=new THREE.Raycaster(),screen=new THREE.Vector2(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),-.108),hit=new THREE.Vector3();
+  let start:{id:number;x:number;y:number}|null=null;
+  const down=(e:PointerEvent)=>{if(e.isPrimary&&e.button===0)start={id:e.pointerId,x:e.clientX,y:e.clientY};};
+  const up=(e:PointerEvent)=>{
+   const before=start;start=null;
+   if(!before||before.id!==e.pointerId||Math.hypot(e.clientX-before.x,e.clientY-before.y)>5||!current.current.movementEnabled||current.current.g.walk)return;
+   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+   screen.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);camera.updateMatrixWorld();ray.setFromCamera(screen,camera);
+   if(!ray.ray.intersectPlane(floor,hit))return;const target:Point=[hit.x,hit.z];
+   if(!validFreeStreetPoint(nav.id,target))return;
+   roam.current.destination=target;keys.current.clear();touchKeys.current.clear();
+  };
+  const cancel=()=>{start=null};
+  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);
+  return()=>{canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);window.removeEventListener('blur',cancel)};
+ },[gl,camera,nav,touchKeys]);
  useFrame((_,dt)=>{
   if(!avatar.current)return;
   const state=current.current,r=roam.current,t=performance.now();
@@ -83,7 +103,7 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
     }else if(r.destination){mx=r.destination[0]-p[0];mz=r.destination[1]-p[1];if(Math.hypot(mx,mz)<.08){r.destination=null;mx=mz=0}}
     const len=Math.hypot(mx,mz);
     if(len>1e-6){
-     const step=Math.min(FREE_WALK_SPEED*(state.energy<20?.5:1)*Math.min(dt,.08),r.destination?len:Infinity),next=slideStreetStep(nav.id,p,mx/len*step,mz/len*step);
+     const step=Math.min(FREE_WALK_SPEED*(state.energy<20?.5:1)*Math.min(dt,.25),r.destination?len:Infinity),next=slideStreetStep(nav.id,p,mx/len*step,mz/len*step);
      const anchor=r.pending||r.saved;
      // The server also sweeps this exact segment. If a corner prevents a
      // straight save, flush the current point before moving past the corner.
@@ -115,12 +135,7 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
   }
   camera.position.copy(motor.desired);controls.target.copy(motor.target);controls.update();last.current=motor.p;
  });
- const walk=(event:ThreeEvent<MouseEvent>)=>{
-  if(!movementEnabled||busy||g.walk||event.delta>5)return;
-  const target:Point=[event.point.x,event.point.z];if(!validFreeStreetPoint(nav.id,target))return;
-  event.stopPropagation();roam.current.destination=target;keys.current.clear();touchKeys.current.clear();
- };
- return <><mesh rotation={[-Math.PI/2,0,0]} position={[0,.108,0]} onClick={walk}><planeGeometry args={[area.radius*2,area.radius*2]}/><meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide}/></mesh>
+ return <>
  <group ref={avatar}><RealisticHuman appearance={game.life.appearance} minutes={game.minutes} scale={1} action={g.walk||moving?'walk':'idle'}/></group>
  {nav.id===MAPPED_STATION.area&&<group position={[nav.nodes[MAPPED_STATION.node][0],.1,nav.nodes[MAPPED_STATION.node][1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.45,.68,24]}/><meshBasicMaterial color="#d62930" side={THREE.DoubleSide}/></mesh><Html position={[0,2.5,0]} center><button className="geo-door-marker" disabled={busy||!!g.walk||geoAtNode(nav,g,MAPPED_STATION.node)} onClick={()=>send({type:'geo_walk',id:'station:coxwell'})}>Coxwell TTC</button></Html></group>}{nav.doors.map(d=>{const p=nav.nodes[d.node],facade=facadeDoors.get(d.place),glass=d.kind!=='home';return <group key={d.place} position={[p[0],.1,p[1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.4,.62,24]}/><meshBasicMaterial color={geoAtNode(nav,g,d.node)?'#d4ec90':'#467c6a'} side={THREE.DoubleSide}/></mesh>{facade&&<group position={[facade.point.x-p[0],facade.point.y-.1,facade.point.z-p[1]]} rotation={[0,facade.yaw,0]}><mesh><boxGeometry args={[1.27,2.24,.14]}/><meshStandardMaterial color={glass?"#c6cbd0":"#f1efeb"} metalness={.16} roughness={.55}/></mesh><mesh position={[0,0,.081]}><boxGeometry args={[1.08,2.07,.035]}/><meshStandardMaterial color={glass?"#526b79":"#344047"} metalness={glass?.4:.06} roughness={glass?.28:.6}/></mesh><mesh position={[.4,-.01,.13]}><boxGeometry args={[.05,.32,.055]}/><meshStandardMaterial color="#e5e8e7" metalness={.6} roughness={.3}/></mesh></group>}<Html position={[0,2.6,0]} center zIndexRange={[8,3]}><button className="geo-door-marker" disabled={busy||!!g.walk||geoAtNode(nav,g,d.node)&&d.kind!=='gateway'&&!accessibleDoor(game,d)} onClick={()=>send(geoAtNode(nav,g,d.node)?(d.kind==='gateway'?{type:'geo_leave',id:d.place}:{type:'geo_building',id:d.place}):{type:'geo_walk',id:d.place})}>{geoAtNode(nav,g,d.node)?(d.kind==='gateway'?'Return to city map':accessibleDoor(game,d)?'Enter '+d.label:'Restricted entrance'):d.label}</button></Html></group>})}</>;
 }
