@@ -1,6 +1,7 @@
 'use client';
+import Html from '../ProjectedHtml';
 import {Canvas,useFrame,useThree,type ThreeEvent} from '@react-three/fiber';
-import {Html,OrbitControls,PerspectiveCamera} from '@react-three/drei';
+import {OrbitControls,PerspectiveCamera} from '@react-three/drei';
 import {useRef,useEffect,useMemo,useState,Component,type ReactNode} from 'react';
 import * as THREE from 'three';
 import {interiorLayout,interiorPosition,insideWalkable,CAFE_MENU,type InteriorState,type HomeLayout} from '@/lib/game/interiors';
@@ -12,12 +13,13 @@ import type {GameState,Command} from '@/lib/game/engine';
 import type {Peer} from '@/lib/game/multiplayer';
 import {distance,placeById,type Point} from '@/lib/game/world';
 import Human from '../Human';
+import RealisticHuman from '../RealisticHuman';
 import PlayerName from '../PlayerName';
 import HomeKit from './HomeKit';
 import ObjectHint from './ObjectHint';
 import {cafeStatus} from '@/lib/game/interiors';
 type Props={game:GameState;peers:Peer[];serverTime?:number;send:(c:Command)=>Promise<boolean>;busy:boolean;movementEnabled:boolean;reset:number;quality:boolean;eyeLevel?:boolean;onBank?:()=>void};
-function Resident({appearance,name,code,interior,minutes,offset=0,hidden=false}:{appearance:GameState['life']['appearance'];name:string;code?:string;interior:InteriorState;minutes:number;offset?:number;hidden?:boolean}){
+function Resident({appearance,name,code,interior,minutes,offset=0,hidden=false,realistic=false}:{realistic?:boolean;appearance:GameState['life']['appearance'];name:string;code?:string;interior:InteriorState;minutes:number;offset?:number;hidden?:boolean}){
  const actor=useRef<THREE.Group>(null),prev=useRef<Point>(interior.position);const [active,setActive]=useState(false);const o=interiorLayout(interior).objects.find(o=>o.id===(interior.seat||interior.pose?.object)),action=interior.pose?.action;
  const lying=active&&action==='sleep',sitting=!!interior.seat||active&&['relax','sit','eat'].includes(action||''),privateUse=active&&['shower','bathroom'].includes(action||'');
  useFrame(()=>{if(!actor.current)return;const p=interiorPosition(interior,Date.now()+offset),dx=p[0]-prev.current[0],dz=p[1]-prev.current[1],using=!!interior.pose&&interior.pose.until>Date.now()+offset;
@@ -25,7 +27,7 @@ function Resident({appearance,name,code,interior,minutes,offset=0,hidden=false}:
   else{actor.current.position.set(p[0],0,p[1]);if(Math.hypot(dx,dz)>.001)actor.current.rotation.y=Math.atan2(dx,dz);}prev.current=p;if(using!==active)setActive(using);
  });
  const animation:HumanAction=interior.movement?'walk':lying?'sleep':sitting?active&&action==='eat'?'eat':'sit':active&&action==='cook'?'cook':active&&['resume','office_work'].includes(action||'')?'type':active&&action==='talk'?'talk':active&&action==='coffee'?'coffee':'idle';
- return <group ref={actor} position={[interior.position[0],0,interior.position[1]]} visible={!privateUse&&!hidden}><PlayerName name={name} code={code} height={lying?.5:sitting?2:2.5}/><group rotation={lying?[-Math.PI/2,0,0]:[0,0,0]}><Human sheltered appearance={appearance} scale={1} minutes={minutes} action={animation}/></group>{!active&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.025,0]}><ringGeometry args={[.35,.45,24]}/><meshBasicMaterial color={code?'#69dce3':'#baff65'}/></mesh>}</group>;
+ return <group ref={actor} position={[interior.position[0],0,interior.position[1]]} visible={!privateUse&&!hidden}><PlayerName name={name} code={code} height={lying?.5:sitting?2:2.5}/><group rotation={lying?[-Math.PI/2,0,0]:[0,0,0]}>{realistic?<RealisticHuman sheltered appearance={appearance} scale={1} minutes={minutes} action={animation}/>:<Human sheltered appearance={appearance} scale={1} minutes={minutes} action={animation}/>}</group>{!active&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.025,0]}><ringGeometry args={[.35,.45,24]}/><meshBasicMaterial color={code?'#69dce3':'#baff65'}/></mesh>}</group>;
 }
 function Occupants({i,minutes}:{i:InteriorState;minutes:number}){
  const cafe=i.kind==='cafe',hour=minutes%1440/60;const staff=hour>=7&&hour<20||!!i.order,homeAwake=hour>=7&&hour<23;
@@ -54,7 +56,7 @@ function Room({game,peers,serverTime,send,busy,movementEnabled,reset,onBank,qual
  const occupied=l.objects.find(o=>o.id===(i.seat||poseActive&&i.pose?.object));const popupPlayer:Point=occupied&&['bed','sofa','chair'].includes(occupied.kind)?[occupied.x,occupied.z]:position;
  const light=daylightAt(game.minutes).light,zoom=Math.min(size.width/(l.width*1.9),size.height/(l.depth*1.6));
  return <><PerspectiveCamera makeDefault={eyeLevel} position={[0,1.65,4]} fov={70} near={.06} far={100}/><color attach="background" args={[i.kind==='office'?'#dce5ec':'#dce3d2']}/><ambientLight intensity={i.kind==='office'?.65:.45+light*.30}/><hemisphereLight args={['#f5f8ff','#858277',1.2]}/><directionalLight position={[-8,15,5]} intensity={i.kind==='office'?1.35:1.9} castShadow={quality} shadow-mapSize={[1024,1024]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-normalBias={.02}/><HomeKit immersive={eyeLevel} quality={quality} layout={l} player={position} privacy={privacy} onObject={select} onHover={setHovered} onFloor={floor}/>
- <Resident hidden={eyeLevel} appearance={game.life.appearance} name={game.name} interior={i} minutes={game.minutes}/>{peers.filter(p=>p.interior).slice(0,size.width<=620?6:12).map(p=><Resident key={p.id} appearance={p.appearance} name={p.name} code={p.id} interior={p.interior!} minutes={p.minutes} offset={offset}/>)}
+ <Resident realistic={!!game.geo&&quality} hidden={eyeLevel} appearance={game.life.appearance} name={game.name} interior={i} minutes={game.minutes}/>{peers.filter(p=>p.interior).slice(0,size.width<=620?6:12).map(p=><Resident key={p.id} appearance={p.appearance} name={p.name} code={p.id} interior={p.interior!} minutes={p.minutes} offset={offset}/>)}
  {(cafe||i.tier==='room')&&<Occupants i={i} minutes={game.minutes}/>}
  {cafe&&<group position={[-3,2.5,-7.85]}><mesh><boxGeometry args={[6,1.5,.12]}/><meshStandardMaterial color="#24483d"/></mesh><Html transform position={[0,0,.08]} distanceFactor={5}><div className="cafe-menu-board"><strong>{placeById(i.place)?.name}</strong><span>COUNTER MENU · 7 AM – 8 PM</span>{CAFE_MENU.map(m=><div key={m.id}>{m.name}<b>${(m.price/100).toFixed(2)}</b></div>)}</div></Html></group>}
  {cafe&&occupied&&occupied.kind==='chair'&&(!!i.order?.paid||i.pose?.action==='eat')&&<group position={[occupied.x,1.5,occupied.z+1.15]}><mesh><cylinderGeometry args={[.3,.32,.05,18]}/><meshStandardMaterial color="#f3f0e7"/></mesh><mesh position={[0,.09,0]}><boxGeometry args={[.3,.1,.22]}/><meshStandardMaterial color="#c79a54"/></mesh><mesh position={[.4,.11,.08]}><cylinderGeometry args={[.12,.1,.24,14]}/><meshStandardMaterial color="#e4ded0"/></mesh></group>}

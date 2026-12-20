@@ -12,10 +12,11 @@ export function facadeStyle(b:RealBuilding,normalY:number){
  return 1;
 }
 type Kind='brick'|'glass'|'concrete';
-function surface(kind:Kind){
+function surface(kind:Kind,invalidate:()=>void){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const g=canvas.getContext('2d')!;
  let seed=90217;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const shade=(n:number)=>Math.round(n+(rand()-.5)*11);
+ const draw=(photo?:HTMLImageElement)=>{
  if(kind==='glass'){
   const gradient=g.createLinearGradient(0,0,0,256);gradient.addColorStop(0,'#b5c7d6');gradient.addColorStop(.38,'#8199aa');gradient.addColorStop(.57,'#60788b');gradient.addColorStop(1,'#41515d');g.fillStyle='#758592';g.fillRect(0,0,256,256);
   g.fillStyle=gradient;g.fillRect(7,7,242,228);
@@ -25,6 +26,7 @@ function surface(kind:Kind){
   g.fillStyle=kind==='brick'?'#9e8c80':'#bcb7aa';g.fillRect(0,0,256,256);
   if(kind==='brick')for(let y=0;y<256;y+=12)for(let x=-((y/12)%2)*22;x<256;x+=44){const tone=shade(0);g.fillStyle='rgb('+[147+tone,101+tone,81+tone].join(',')+')';g.fillRect(x+1,y+1,42,10);}
   else{for(let y=0;y<256;y+=32){g.fillStyle='#b9b7ac';g.fillRect(0,y,256,1);}}
+  if(photo){g.drawImage(photo,0,0,256,256);g.fillStyle='rgba(255,255,255,.10)';g.fillRect(0,0,256,256);}
   // Punched windows with recessed dark reveal, separate sill and mullions.
   g.fillStyle=kind==='brick'?'#796553':'#96958b';g.fillRect(55,44,146,164);g.fillStyle='#3f484e';g.fillRect(61,50,134,151);
   const glass=g.createLinearGradient(0,50,0,201);glass.addColorStop(0,'#b5c5cf');glass.addColorStop(.45,'#748e9e');glass.addColorStop(1,'#405664');g.fillStyle=glass;g.fillRect(67,56,122,139);
@@ -33,10 +35,11 @@ function surface(kind:Kind){
  // A small deterministic tonal grain. Filtering handles distance without
  // aliasing; the asset is an original generated texture, not a photograph.
  const pixels=g.getImageData(0,0,256,256);for(let i=0;i<pixels.data.length;i+=4){const v=(rand()-.5)*(kind==='glass'?4:12);for(let c=0;c<3;c++)pixels.data[i+c]+=v;}g.putImageData(pixels,0,0);
- const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;return tex;
+ };draw();
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;if(kind!=='glass'){const image=new Image();image.onload=()=>{draw(image);tex.needsUpdate=true;invalidate();};image.src='/toronto/materials/'+(kind==='brick'?'red_brick':'concrete_wall_003')+'-diff.jpg';}return tex;
 }
-export function createTorontoMaterial(){
- const brick=surface('brick'),glass=surface('glass'),concrete=surface('concrete');
+export function createTorontoMaterial(invalidate:()=>void=()=>{}){
+ const brick=surface('brick',invalidate),glass=surface('glass',invalidate),concrete=surface('concrete',invalidate);
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:.04,side:THREE.DoubleSide});
  material.onBeforeCompile=shader=>{
   shader.uniforms.nbBrick={value:brick};shader.uniforms.nbGlass={value:glass};shader.uniforms.nbConcrete={value:concrete};

@@ -21,6 +21,9 @@ MASSING_RESOURCE = "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/387b
 LICENCE = "https://open.toronto.ca/open-data-licence/"
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ANCHORS = [
+    ("kensington", "Kensington Market", "toronto", "place", "home", 340),
+    ("queen-cafe", "Queen & Spadina", "toronto", "place", "queen", 230),
+    ("bloor-yonge", "Bloor & Yonge", "toronto", "place", "reference", 260),
     ("queen-west", "Queen West", "toronto", "stop", "queenbathurst", 300),
     ("harbourfront", "CN Tower & Waterfront", "toronto", "place", "cn", 400),
     ("north-york", "North York Centre", "north-york", "place", "nycentre", 300),

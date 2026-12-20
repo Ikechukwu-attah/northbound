@@ -80,7 +80,7 @@ function floorMap(office:boolean,tile=false){
   else if(office){const seam=x<2||y<2, weave=(Math.sin(x*2.75)*Math.sin(y*2.5))*5;rgb=seam?[92,96,99]:[133+weave,139+weave,146+weave];}
   else{const plank=Math.floor(y/32),grain=4*Math.sin(x*.075+Math.sin(y*.38)*2)+3*Math.sin(y*1.7+x*.02),seam=y%32<2||(x+(plank%2)*128)%256<1;rgb=seam?[105,81,60]:[174+grain+(plank%3)*5,143+grain+(plank%3)*4,110+grain+(plank%3)*3];}
   for(let c=0;c<3;c++)pixels.data[i+c]=rgb[c]+n;pixels.data[i+3]=255;
- }ctx.putImageData(pixels,0,0);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+ }ctx.putImageData(pixels,0,0);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(!office&&!tile){const photo=new Image();photo.onload=()=>{ctx.drawImage(photo,0,0,256,256);t.needsUpdate=true;};photo.src='/toronto/materials/wood_floor-diff.jpg';}return t;
 }
 function SurfaceFloor({layout:l,onFloor}:{layout:HomeLayout;onFloor:(e:ThreeEvent<MouseEvent>)=>void}){
  const office=l.tier==='office';const maps=useMemo(()=>{const main=floorMap(office),bath=floorMap(false,true);main.repeat.set(l.width/(office?1.3:3.3),l.depth/(office?1.3:1.8));bath.repeat.set(l.bathroom.width/1.15,l.bathroom.depth/1.15);return {main,bath}},[office,l]);

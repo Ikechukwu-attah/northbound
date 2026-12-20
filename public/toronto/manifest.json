@@ -2,6 +2,26 @@
   "version": 1,
   "areas": [
     {
+      "id": "bloor-yonge",
+      "name": "Bloor & Yonge",
+      "district": "toronto",
+      "anchor": [
+        -79.38666,
+        43.67186
+      ],
+      "radius": 260,
+      "buildings": 93,
+      "triangles": 317532,
+      "roads": 87,
+      "path": "/toronto/bloor-yonge.json.gz",
+      "sourceDate": "2026-12-09",
+      "parts": [
+        "/toronto/bloor-yonge.json.gz.part00",
+        "/toronto/bloor-yonge.json.gz.part01",
+        "/toronto/bloor-yonge.json.gz.part02"
+      ]
+    },
+    {
       "id": "east-york",
       "name": "Danforth & Coxwell",
       "district": "east-york",
@@ -53,6 +73,21 @@
       ]
     },
     {
+      "id": "kensington",
+      "name": "Kensington Market",
+      "district": "toronto",
+      "anchor": [
+        -79.40226,
+        43.65521
+      ],
+      "radius": 340,
+      "buildings": 416,
+      "triangles": 65654,
+      "roads": 187,
+      "path": "/toronto/kensington.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
       "id": "north-york",
       "name": "North York Centre",
       "district": "north-york",
@@ -65,6 +100,21 @@
       "triangles": 104737,
       "roads": 135,
       "path": "/toronto/north-york.json.gz",
+      "sourceDate": "2026-12-09"
+    },
+    {
+      "id": "queen-cafe",
+      "name": "Queen & Spadina",
+      "district": "toronto",
+      "anchor": [
+        -79.39664,
+        43.64873
+      ],
+      "radius": 230,
+      "buildings": 92,
+      "triangles": 53900,
+      "roads": 62,
+      "path": "/toronto/queen-cafe.json.gz",
       "sourceDate": "2026-12-09"
     },
     {

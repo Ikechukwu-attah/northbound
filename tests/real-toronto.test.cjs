@@ -4,9 +4,9 @@ fs.writeFileSync(dest+'/real-toronto.js',ts.transpileModule(fs.readFileSync(path
 const g=require(dest+'/real-toronto.js'),dir=path.resolve(__dirname,'../public/toronto'),manifest=g.validateManifest(JSON.parse(fs.readFileSync(dir+'/manifest.json')));
 const bytesFor=summary=>Buffer.concat((summary.parts||[summary.path]).map(p=>fs.readFileSync(path.join(dir,path.basename(p)))));
 const areas=manifest.areas.map(summary=>g.validateRealArea(JSON.parse(zlib.gunzipSync(bytesFor(summary))),summary));
-test('seven geographically anchored areas contain source-linked municipal geometry and real street names',()=>{
- assert.equal(areas.length,7);assert.equal(areas.reduce((n,a)=>n+a.buildings.length,0),1891);
- assert.equal(areas.reduce((n,a)=>n+a.roads.length,0),731);
+test('ten geographically anchored areas contain source-linked municipal geometry and real street names',()=>{
+ assert.equal(areas.length,10);assert.equal(areas.reduce((n,a)=>n+a.buildings.length,0),2492);
+ assert.equal(areas.reduce((n,a)=>n+a.roads.length,0),1067);
  const downtown=areas.find(a=>a.id==='harbourfront'),cn=downtown.buildings.find(b=>b[0]===2612);assert.ok(cn);assert.ok(Math.abs(cn[2]-553.3)<.5);
  for(const a of areas){assert.match(a.source.attribution,/Open Government Licence/);for(const b of a.buildings){assert.deepEqual(g.buildingAtTriangle(a.buildings,b[5]),b);assert.deepEqual(g.buildingAtTriangle(a.buildings,b[5]+b[6]-1),b);}assert.equal(g.buildingAtTriangle(a.buildings,a.indices.length/3),null);assert.ok(g.namedRoadLabels(a.roads).length);assert.ok(g.streetCamera(a.roads,a.radius).position.every(Number.isFinite));}
  const names=areas.flatMap(a=>a.roadNames).join('|');for(const n of [/Queen St W/i,/Yonge St/i,/Danforth Ave/i,/Weston Rd/i])assert.match(names,n);
