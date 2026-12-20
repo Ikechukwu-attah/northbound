@@ -1,3 +1,4 @@
+import neighbourhoodCafes from '../../data/toronto/neighbourhood-cafes.json';
 import type {Point} from './world';
 export type HomeTier='room'|'basement'|'apartment'|'two-bedroom';
 export type FurnitureKind='bed'|'stove'|'sink'|'shower'|'toilet'|'sofa'|'desk'|'table'|'wardrobe'|'plant'|'counter'|'register'|'chair'|'worktop';
@@ -34,8 +35,14 @@ export function homeLayout(tier:HomeTier):HomeLayout{
  if(tier==='apartment'||tier==='two-bedroom'){for(let n=0;n<(tier==='two-bedroom'?2:1);n++){const left=-w+n*4.6,right=left+4.6;l.walls.push({x:right,z:-d+2.65,width:.15,depth:5.3},{x:(left+right-1.6)/2,z:-d+5.3,width:3,depth:.15});l.doors.push({id:'bedroom-'+n,x:right-.8,z:-d+5.3,width:1.6,label:'Bedroom'});}}
  layouts.set(tier,l);return l;
 }
-export function cafeLayout():HomeLayout{
- const cached=layouts.get('cafe');if(cached)return cached;const l=shell('cafe',20,16);l.palette={floor:'#b99066',wall:'#e8d7b8',accent:'#356b62'};
+const cafeThemes:Record<string,{wall:string;accent:string}>={
+ 'queen':{wall:'#e8d7b8',accent:'#356b62'}, 'willowdale':{wall:'#e6e6df',accent:'#506d7c'},
+ 'eycafe':{wall:'#ebe0d0',accent:'#81553d'}, 'scafe':{wall:'#e1e8dd',accent:'#4e6655'},
+ 'mimico':{wall:'#eee4d4',accent:'#a27852'},
+ ...Object.fromEntries(neighbourhoodCafes.map(c=>[c.id,{wall:c.id==='harbourfront-cafe'?'#e3e9ec':c.id==='queen-west-cafe'?'#e8e1d9':'#e9e3d6',accent:c.accent}]))
+};
+export function cafeLayout(place='queen'):HomeLayout{
+ const key='cafe:'+place,cached=layouts.get(key);if(cached)return cached;const l=shell('cafe',20,16);l.palette={floor:'#b99066',...(cafeThemes[place]||cafeThemes.queen)};
  l.objects=[{id:'counter',kind:'counter',x:-3,z:-5,width:8,depth:1.8,use:[-3,-2.9],label:'Order at counter',action:'order'},
  {id:'register',kind:'register',x:2,z:-5,width:1.3,depth:1.8,use:[2,-2.9],label:'Pay at till',action:'pay'},
  {id:'worktop',kind:'worktop',x:2,z:-7.4,width:1.3,depth:.6,use:[2,-6.5],label:'Barista station',action:'work'},
@@ -43,7 +50,7 @@ export function cafeLayout():HomeLayout{
  {id:'seat-b',kind:'chair',x:2,z:3,width:.9,depth:.9,use:[2,1.7],label:'Sit here',action:'sit'},
  {id:'table-a',kind:'table',x:-6,z:4.6,width:2.5,depth:1.7},{id:'table-b',kind:'table',x:2,z:4.6,width:2.5,depth:1.7},
  {id:'customer-chair',kind:'chair',x:-2,z:3,width:.9,depth:.9},{id:'customer-table',kind:'table',x:-2,z:4.6,width:2.5,depth:1.7},
- {id:'plant',kind:'plant',x:8,z:5,width:.8,depth:.8}];bathroom(l,false);layouts.set('cafe',l);return l;
+ {id:'plant',kind:'plant',x:8,z:5,width:.8,depth:.8}];bathroom(l,false);layouts.set(key,l);return l;
 }
 export function bankLayout():HomeLayout{
  const cached=layouts.get('bank');if(cached)return cached;const l=shell('bank',20,16);l.palette={floor:'#b9b4a4',wall:'#dde3df',accent:'#2f6d5b'};
