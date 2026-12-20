@@ -15,7 +15,7 @@ function Details({area,focus}:{area:RealArea;focus:GeoPoint}){
   const cars:{x:number;z:number;yaw:number;scale:number}[]=[];
   const roads=area.roads.filter(r=>r.code>=201200&&r.code<=201500&&r.name).flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width,name:r.name})));
   for(const s of roads){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],len=Math.hypot(dx,dz);if(len<32||s.w<7.2)continue;
-   const kind=/^queen street/i.test(s.name||'')?'streetcar':/coxwell avenue/i.test(s.name||'')?'bus':null;
+   const kind=/^queen (st|street)\b/i.test(s.name||'')?'streetcar':/^coxwell (ave|avenue)\b/i.test(s.name||'')?'bus':null;
    if(kind&&transit.length===0&&len>(kind==='streetcar'?42:26)&&s.w>=9){const d=len/2,x=s.a[0]+dx*d/len+dz*1.9/len,z=s.a[1]+dz*d/len-dx*1.9/len;if(clear([x,z],2.8))transit.push({x,z,yaw:Math.atan2(dx,dz),scale:1,kind});}
    for(let d=13;d<len-10;d+=19){const sign=1,x=s.a[0]+dx*d/len+sign*dz*(s.w/2-1.25)/len,z=s.a[1]+dz*d/len-sign*dx*(s.w/2-1.25)/len,p:[number,number]=[x,z];
     if(Math.max(Math.abs(x),Math.abs(z))>area.radius-5||!clear(p,2.8)||roads.some(r=>r!==s&&segmentDistance(p,r.a,r.b)<r.w/2+1.6)||cars.some(c=>Math.hypot(c.x-x,c.z-z)<8)||transit.some(c=>Math.hypot(c.x-x,c.z-z)<(c.kind==='streetcar'?18:8)))continue;
