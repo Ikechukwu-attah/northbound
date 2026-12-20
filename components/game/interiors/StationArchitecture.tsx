@@ -29,7 +29,7 @@ function EntranceFacade({t}:{t:TransitState}){
   if(!pavilion)for(let y=4.65;y<15;y+=2.55)for(let x=-width/2+.75;x<width/2;x+=1.7)p.push(box([x,y,-2.2],[1.47,1.91,.19],'#637b89'));
   for(let x=-12;x<=12;x+=12){p.push(box([x,.10,4.9],[10,.2,.12],'#e1e0d6'),box([x===0?10:x,2.2,4.4],[.09,4.4,.09],black,'metal'),box([x===0?10:x,4.42,4.4],[.48,.1,.62],black));}
   return p;},[pavilion,mall,width,height]);
- return <><SceneEnvironment outdoor/><Surface position={[0,-.018,0]} rotation={[-Math.PI/2,0,0]} size={[40,26]} color="#a9aaa4" kind="stone" repeat={[20,13]}/><Surface position={[0,-.04,10]} rotation={[-Math.PI/2,0,0]} size={[40,9]} color="#474b4e" kind="asphalt" repeat={[17,4]}/><Surface position={[0,1.9,-7.4]} size={[width,4.0]} color={pavilion?'#c4c1b7':'#c1c3bf'} kind="tile" repeat={[width,4]}/>
+ return <><SceneEnvironment outdoor/><Surface position={[0,-.018,0]} rotation={[-Math.PI/2,0,0]} size={[40,26]} color="#a9aaa4" kind="stone" repeat={[20,13]}/><Surface position={[0,.001,10]} rotation={[-Math.PI/2,0,0]} size={[40,9]} color="#474b4e" kind="asphalt" repeat={[17,4]}/><Surface position={[0,1.9,-7.4]} size={[width,4.0]} color={pavilion?'#c4c1b7':'#c1c3bf'} kind="tile" repeat={[width,4]}/>
  <Surface position={[0,(height+3.5)/2,-2.24]} size={[width,height-3.5]} color={pavilion?'#876959':'#bdbbb5'} kind={pavilion?'brick':'stone'} repeat={[width/1.1,(height-3.5)/.65]}/>
  {[-1,1].map(side=><group key={side}><Surface position={[side*(width/2),height/2,-5.8]} rotation={[0,Math.PI/2,0]} size={[7.5,height]} color={pavilion?'#876959':'#bdbbb5'} kind={pavilion?'brick':'stone'} repeat={[6,height/.65]}/><mesh position={[side*(width/2-.29),1.8,-2.2]}><boxGeometry args={[.6,3.6,.45]}/><meshStandardMaterial color={pavilion?'#795d4c':'#b1b1ab'}/></mesh></group>)}
  <KitParts parts={[box([0,.02,-4.3],[width,.08,6.1],'#a7aaa4'),box([0,3.44,-5.0],[width,.12,6.3],white),...[-4,0,4].map(x=>box([x,3.32,-5.1],[.23,.09,4.5],'#f4f4ef','light')),box([0,1.0,-6.2],[3.5,2,.13],'#737c7e'),box([-4.2,.62,-5.4],[1.55,1.24,.6],silver,'metal'),box([4.2,.62,-5.4],[1.55,1.24,.6],silver,'metal')]}/><KitParts parts={details}/>
@@ -37,7 +37,7 @@ function EntranceFacade({t}:{t:TransitState}){
  <Sign text={profile.name} sub={pavilion?'STATION':mall?'EMPRESS WALK · SUBWAY':'SUBWAY · HUDSON’S BAY CENTRE'} position={[0,3.75,-1.92]} width={pavilion?5.6:7.8} height={.60} background="#202425" color="#f4f3ec"/>
  <Sign text={t.legs[t.index].line} position={[-width/2+.65,3.75,-1.92]} width={.42} height={.42} background={t.legs[t.index].line==='1'?'#f4cd25':'#109449'} color="#141a18"/>
  <Sign text={profile.address} position={[0,3.24,-1.79]} width={5.8} height={.22} background="#d9d9d1" color="#202425"/>
- <DetailFallback><DetailInstances asset="vehicles" name="car-white" poses={[{x:-9,z:7.7,yaw:Math.PI/2,scale:1}]}/><DetailInstances asset="vehicles" name="car-slate" poses={[{x:9,z:8,yaw:-Math.PI/2,scale:1}]}/>{pavilion&&<DetailInstances asset="vehicles" name="ttc-bus" poses={[{x:-12,z:10,yaw:Math.PI/2,scale:1}]}/>}</DetailFallback>
+ <DetailFallback><DetailInstances asset="vehicles" name="car-white" poses={[{x:-5.5,z:8.8,yaw:Math.PI/2,scale:1}]}/><DetailInstances asset="vehicles" name="car-slate" poses={[{x:9,z:8.8,yaw:-Math.PI/2,scale:1}]}/>{pavilion&&<DetailInstances asset="vehicles" name="ttc-bus" poses={[{x:-14,z:11.8,yaw:Math.PI/2,scale:1}]}/>}</DetailFallback>
  </>;
 }
 function Gates({t}:{t:TransitState}){
