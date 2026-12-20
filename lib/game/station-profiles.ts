@@ -11,3 +11,7 @@ export const stationProfile=(id:string):StationProfile|undefined=>STATION_PROFIL
 export const centerPlatform=(stop:string,line:string)=>stop==='bloor'&&line==='2';
 /** Connected pedestrian approach, not a claimed survey-grade doorway. */
 export const MAPPED_STATION={area:'east-york',stop:'coxwell',node:475} as const;
+
+/** Only three entrances have individual photo-based profiles. Other stations
+ * share a clearly identified, station-named entrance design for the playtest. */
+export function stationDesign(id:string,name:string){return stationProfile(id)||{name:name.toUpperCase(),address:'TTC · Subway entrance',entrance:'pavilion' as const,tile:'#e2dfd6',trim:'#365d50',ceiling:'#c7c8c0',source:''};}

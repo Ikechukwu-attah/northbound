@@ -3,7 +3,7 @@ import {transitInteriorCommand,migrateTransitInterior,type TransitState} from '.
 import {interiorCommand,enterHome,migrateInterior,type InteriorState} from './interiors';
 import {nearestRestSeat,seatInCell,type RestSeat} from './seating';
 import {initialCommunity,communityAction,type CommunityState} from './activities';
-import {initialLife,advanceLife,lifeAction,ECONOMY,PATHS,requireNeeds,emptyBank,type LifeState,type PathId} from './life';
+import {initialLife,advanceLife,lifeAction,ECONOMY,PATHS,requireNeeds,emptyBank,homePlace,type LifeState,type PathId} from './life';
 import {type Appearance} from './characters';
 import { PEOPLE,type DistrictId,type Need } from './data';
 import {placeById,entrance,walkingPath,walkMinutes,pathLength,pointAlong,distance,onSidewalk,onFootpath,districtAt,nearbyPlace,snapPoint,nearestPlace,isBankPlace,JOB_PLACES,PERSON_PLACES,type Point} from './world';
@@ -79,7 +79,17 @@ export function applyCommand(original:GameState,c:Command,now=Date.now(),roll=Ma
   delete s.geo.departure;
   if(c.type==='geo_arrive')return leaveAndTravel(departure);
  }if(geographicResult!==null){if(!['geo_walk','geo_arrive','geo_cancel','geo_move'].includes(c.type))log(s,geographicResult);return {state:s,message:geographicResult,notifications:[geographicResult]};}
- const transitResult=transitInteriorCommand(s,c,now);if(transitResult!==null){if(!['transit_walk','transit_tick'].includes(c.type))log(s,transitResult);return {state:s,message:transitResult,notifications:[transitResult]};}
+ const onward=c.type==='transit_home'?homePlace(s):c.type==='transit_travel'?c.id:c.type==='transit_leave'?undefined:s.transit?.exitIntent==='home'?homePlace(s):s.transit?.exitIntent==='destination'?s.transit.exitDestination:undefined;
+ const transitResult=transitInteriorCommand(s,c,now);if(transitResult!==null){
+  if(onward&&!s.transit){
+   const id=onward,home=placeById(id);
+   if(home)try{
+    if(s.geo)return applyCommand(s,{type:'geo_travel',id,mode:'street-arrival'},now,roll);
+    if(availableGeographicEntries(s).some(e=>e.door.place===id)){const message=geographicCommand(s,{type:'geo_enter',id},now)!;return {state:s,message:'Arrived outside the destination. Open the door to enter.',notifications:[message]};}
+    if(distance(s.position,entrance(home))>.1)return applyCommand(s,{type:'walk',id,mode:'street-arrival'},now,roll);
+   }catch(e){const message='Outside the TTC. '+(e instanceof Error?e.message:'Choose Home again.');return {state:s,message,notifications:[message]};}
+  }
+if(!['transit_walk','transit_tick'].includes(c.type))log(s,transitResult);return {state:s,message:transitResult,notifications:[transitResult]};}
  const interiorResult=interiorCommand(s,c,now);if(interiorResult!==null){if(!['interior_walk','interior_cancel','interior_move'].includes(c.type))log(s,interiorResult);return {state:s,message:interiorResult,notifications:[interiorResult]};}
  if(s.journey&&!['arrive','cancel'].includes(c.type))throw new Error('Finish your journey before taking another action.');
  requireNeeds(s,c);

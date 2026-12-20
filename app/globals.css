@@ -162,3 +162,6 @@
 
 /* Game dialogs must render above the fixed geographic scene, not behind it. */
 .modal-backdrop{z-index:300}
+
+/* Station actions remain accessible even when a 3D door is occluded. */
+.ttc-footer{display:flex;flex-direction:column;align-items:center;gap:7px;max-width:min(650px,94vw);width:max-content;text-align:center}.ttc-footer-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.ttc-footer .ttc-primary-action{background:#315b49;color:white;border-color:#315b49;font-weight:700}.ttc-footer button:disabled{opacity:.5;cursor:not-allowed}.ttc-menu-exit{margin-bottom:14px}.ttc-footer .ttc-announcement{font-size:11px}@media(max-width:620px){.ttc-footer{max-width:94vw;padding:8px;gap:4px}.ttc-footer-actions{gap:4px}.ttc-footer-actions button{font-size:10px;padding:6px 8px}.ttc-footer .ttc-announcement{display:none}}

@@ -9,7 +9,7 @@ const startOutside=(from,to)=>{let s=e.newGame({name:'Transit tester'});s.positi
 const start=(from,to)=>{const s=startOutside(from,to);return s.transit.stage==='outside'?use(s,'enter'):s};
 const board=s=>{if(s.transit.stage==='outside')s=use(s,'enter');if(s.transit.stage==='entrance')s=use(s,'gate');now=Math.max(now,s.transit.readyAt+1);s=use(s,'board');if(!s.transit.validated)s=use(s,'reader');return use(s,'seat-0')};
 const finish=s=>{let count=0;while(s.transit&&count++<150){const t=s.transit;if(t.stage==='outside'&&t.outsideExit){s=use(s,'street');continue}if(t.stage==='outside'||t.stage==='entrance'||t.stage==='platform'||t.stage==='boarding'){s=board(s);continue}if(t.stage==='riding'){now=Math.max(now,t.readyAt+1);s=act(s,'transit_tick');continue}if(t.stage==='arrival'){if(t.departAt!=null){now=Math.max(now,t.departAt+1);s=act(s,'transit_tick');continue}if(t.mode!=='subway')s=use(s,'request');s=use(s,'door');continue}if(t.stage==='exit')s=use(s,'street');}assert.ok(count<150);return s};
-test('subway requires gate tap, platform wait, boarding, seat/stand, request and station exit',()=>{let s=start('nyc','sheppard'),cash=s.cash;assert.equal(s.transit.stage,'entrance');assert.equal(s.cash,cash);assert.throws(()=>act(s,'transit_use','board'),/object/);s=use(s,'gate');assert.equal(s.cash,cash-330);assert.equal(s.paidFares,1);assert.throws(()=>act(s,'transit_tick'),/Still/);now=s.transit.readyAt+1;s=use(s,'board');assert.equal(s.transit.stage,'boarding');s=use(s,'stand');assert.equal(s.transit.stage,'riding');assert.throws(()=>act(s,'work'),/transit objects/);s=use(s,'door');assert.equal(s.transit.stage,'riding');now=s.transit.readyAt+1;s=act(s,'transit_tick');assert.equal(s.transit.stage,'arrival');assert.equal(t.transitObjects(s.transit).some(o=>o.id==='request'),false);s=use(s,'door');assert.equal(s.transit.stage,'exit');s=use(s,'street');assert.equal(s.transit,undefined);assert.deepEqual(s.position,ttc.stopById('sheppard').point)});
+test('subway requires gate tap, platform wait, boarding, seat/stand, request and station exit',()=>{let s=start('nyc','sheppard'),cash=s.cash;assert.equal(s.transit.stage,'entrance');assert.equal(s.cash,cash);assert.throws(()=>act(s,'transit_use','board'),/object/);s=use(s,'gate');assert.equal(s.cash,cash-330);assert.equal(s.paidFares,1);assert.throws(()=>act(s,'transit_tick'),/Still/);now=s.transit.readyAt+1;s=use(s,'board');assert.equal(s.transit.stage,'boarding');s=use(s,'stand');assert.equal(s.transit.stage,'riding');assert.throws(()=>act(s,'work'),/transit objects/);s=use(s,'door');assert.equal(s.transit.stage,'riding');now=s.transit.readyAt+1;s=act(s,'transit_tick');assert.equal(s.transit.stage,'arrival');assert.equal(t.transitObjects(s.transit).some(o=>o.id==='request'),false);s=use(s,'door');assert.equal(s.transit.stage,'exit');s=use(s,'street');assert.equal(s.transit.stage,'outside');s=use(s,'street');assert.equal(s.transit,undefined);assert.deepEqual(s.position,ttc.stopById('sheppard').point)});
 test('all surface modes board, charge at reader, retain name/state through reload, seat and exit at stop',()=>{for(const [from,to,mode]of [['queenwest','queen','streetcar'],['kennedy','stc','bus'],['union','harbour','streetcar']]){let s=start(from,to),cash=s.cash;assert.equal(s.transit.mode,mode);assert.equal(s.cash,cash);now=s.transit.readyAt+1;s=use(s,'board');assert.equal(s.transit.stage,'boarding');s=use(s,'seat-0');assert.equal(s.transit.stage,'boarding');assert.equal(s.cash,cash);s=use(s,'reader');assert.equal(s.cash,cash-330);s=use(s,'seat-0');assert.equal(s.transit.seat,'seat-0');s=e.migrateState(JSON.parse(JSON.stringify(s)));assert.equal(s.name,'Transit tester');assert.equal(s.transit.seat,'seat-0');s=finish(s);assert.deepEqual(s.position,ttc.stopById(to).point);assert.equal(s.cash,cash-330)}});
 test('mixed routes retain correct vehicles at transfers and one fare, with route elapsed minutes',()=>{let s=start('queenwest','donmills'),before=s.minutes,cash=s.cash,expected=ttc.transitRoute('queenwest','donmills').minutes;s=finish(s);assert.equal(s.minutes-before,expected);assert.equal(s.cash,cash-330);assert.equal(s.paidFares,1);assert.equal(s.tripCount,3);assert.deepEqual(s.position,ttc.stopById('donmills').point)});
 test('early arrival is rejected, walking survives reload and no outside action teleports a passenger',()=>{let s=start('finch','union');s=act(s,'transit_use','gate');assert.throws(()=>act(s,'transit_arrive'),/Still walking/);s=e.migrateState(JSON.parse(JSON.stringify(s)));assert.ok(s.transit.movement);for(const cmd of ['walk','fast','rest','enter_cafe'])assert.throws(()=>act(s,cmd,'queen'),/transit objects/)});
@@ -67,3 +67,62 @@ test('overnight replacement uses a bus stop, PRESTO reader, seat and requested e
 
 test('reference stations start outside and require an unpaid entrance before PRESTO',()=>{for(const [from,to] of [['coxwell','woodbine'],['bloor','bay'],['nyc','sheppard']]){let s=startOutside(from,to),cash=s.cash;assert.equal(s.transit.stage,'outside');assert.equal(s.cash,cash);assert.throws(()=>act(s,'transit_use','gate'),/object/);s=use(s,'enter');assert.equal(s.transit.stage,'entrance');assert.equal(s.cash,cash);s=use(s,'gate');assert.equal(s.transit.stage,'platform');assert.equal(s.cash,cash-330);s=finish(s);assert.equal(s.transit,undefined);}});
 test('mapped Coxwell approach gates the route and returning to street restores geographic state',()=>{let s=e.newGame({name:'Mapped TTC'});s.position=w.entrance(w.placeById('eycafe'));s=act(s,'geo_enter','eycafe');assert.throws(()=>act(s,'geo_transit','woodbine'),/approach/);s=act(s,'geo_walk','station:coxwell');now=s.geo.walk.startedAt+s.geo.walk.seconds*1000+1;s=act(s,'geo_arrive');assert.equal(s.geo.node,475);s=act(s,'geo_transit','woodbine');assert.equal(s.transit.stage,'outside');assert.equal(s.geo,undefined);s=use(s,'street');assert.equal(s.geo.node,475);assert.equal(s.geo.area,'east-york');});
+
+test('every subway station has a walk-through entrance, with collision on both sides and no fare before the gate',()=>{
+ const stops=new Set(ttc.LINES.filter(l=>l.mode==='subway').flatMap(l=>l.stops)),tested=new Set();
+ for(const from of stops){
+  const line=ttc.LINES.find(l=>l.mode==='subway'&&l.stops.includes(from)),at=line.stops.indexOf(from),to=line.stops[at+1]||line.stops[at-1];
+  let s=startOutside(from,to);if(s.transit.mode!=='subway')continue;
+  tested.add(from);assert.equal(s.transit.stage,'outside');const cash=s.cash,tr=s.transit,layout=t.transitLayout(tr);
+  const target=t.transitObjects(tr).find(o=>o.id==='enter');assert.equal(target.use[1],-2.8);
+  assert.ok(i.interiorSegment(tr.position,target.use,layout));
+  for(const x of [-3,3])assert.equal(i.interiorSegment([x,0],[x,-3],layout),false);
+  s=act(s,'transit_walk',undefined,{point:target.use});assert.ok(s.transit.movement);
+  now=s.transit.movement.startedAt+s.transit.movement.seconds*1000+1;s=act(s,'transit_arrive');
+  assert.equal(s.transit.stage,'entrance');assert.equal(s.cash,cash);
+ }
+ assert.ok(tested.size>50,tested.size);
+});
+function finishExit(s){let guard=0;while(s.transit&&guard++<10){
+ const tr=s.transit;if(tr.movement){now=Math.max(now,tr.movement.startedAt+tr.movement.seconds*1000+1);s=act(s,'transit_arrive');}
+ else if(tr.stage==='riding'){now=Math.max(now,tr.readyAt+1);s=act(s,'transit_tick');}
+ else throw new Error('Exit stalled at '+tr.stage);
+ }assert.equal(s.transit,undefined);return s;}
+test('leave TTC exits safely from outside, concourse and platform without a second fare',()=>{
+ for(const stage of ['outside','entrance','platform']){
+  let s=startOutside('coxwell','woodbine');if(stage!=='outside')s=use(s,'enter');if(stage==='platform')s=use(s,'gate');const cash=s.cash;
+  s=act(s,'transit_leave');s=e.migrateState(JSON.parse(JSON.stringify(s)));s=finishExit(s);
+  assert.equal(s.cash,cash);assert.deepEqual(s.position,ttc.stopById('coxwell').point);
+ }
+});
+test('Home from inside a station persists the exit and starts the route to the home exterior',()=>{
+ let s=start('nyc','sheppard'),home=s.life.housing.place||'home',cash=s.cash;
+ s=act(s,'transit_home');assert.equal(s.transit.exitIntent,'home');
+ s=e.migrateState(JSON.parse(JSON.stringify(s)));s=finishExit(s);
+ assert.equal(s.cash,cash);assert.equal(s.journey.destination,home);assert.equal(s.journey.streetArrival,true);
+ now=s.journey.startedAt+s.journey.seconds*1000+1;s=act(s,'arrive');assert.equal(s.interior,undefined);assert.ok(s.geo);
+});
+test('a new destination can be chosen aboard subway and exits at the next stop rather than teleporting',()=>{
+ let s=start('finch','union');s=use(s,'gate');now=s.transit.readyAt+1;s=use(s,'board');s=use(s,'stand');
+ const cash=s.cash,first=s.transit.legs[0].to;assert.ok(s.transit.legs.length>1);
+ s=act(s,'transit_travel','queen');assert.equal(s.transit.stage,'riding');assert.equal(s.transit.exitIntent,'destination');assert.equal(s.transit.exitDestination,'queen');assert.equal(s.transit.requested,true);
+ s=e.migrateState(JSON.parse(JSON.stringify(s)));s=finishExit(s);
+ assert.deepEqual(s.position,ttc.stopById(first).point);assert.equal(s.cash,cash);assert.equal(s.journey.destination,'queen');
+});
+test('Home can leave a boarding bus without paying, or a riding bus at the next stop',()=>{
+ let s=start('kennedy','stc'),cash=s.cash;now=s.transit.readyAt+1;s=use(s,'board');
+ s=act(s,'transit_home');s=finishExit(s);assert.equal(s.cash,cash);assert.equal(s.journey.destination,s.life.housing.place||'home');
+ s=start('kennedy','rouge');s=board(s);cash=s.cash;const first=s.transit.legs[0].to;
+ s=act(s,'transit_home');s=finishExit(s);assert.deepEqual(s.position,ttc.stopById(first).point);assert.equal(s.cash,cash);
+});
+test('station camera tracks character from behind at a height above eye level and is not orbital',()=>{
+ const {stationCameraPose}=require(dest+'/station-camera.js');
+ const a=stationCameraPose({stage:'outside',mode:'subway'},[0,5.5],0),b=stationCameraPose({stage:'outside',mode:'subway'},[0,3.5],0);
+ assert.ok(a.position[1]>2.5&&a.boom>4);assert.equal(a.position[0],0);assert.ok(Math.abs(a.position[2]-b.position[2]-2)<1e-6);
+ assert.equal(a.target[1],1.15);
+ for(const stage of ['outside','entrance','platform','exit'])for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  const p=stationCameraPose({stage,mode:'subway'},[0,0],yaw);assert.ok(p.boom>1.8,stage+' '+yaw);assert.ok(p.position[1]>2.5);assert.deepEqual(p.target,[0,1.15,0]);
+ }
+ const src=fs.readFileSync(path.resolve(__dirname,'../components/game/interiors/TransitInterior.tsx'),'utf8');
+ assert.match(src,/\{vehicle&&<OrbitControls/);assert.match(src,/if\(!vehicle\)\{const pose=stationCameraPose/);
+});
