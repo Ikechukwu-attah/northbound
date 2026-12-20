@@ -10,7 +10,7 @@ test('all six district fleets use the same bus envelope at every quality/time bu
  }assert.equal(seen.size,6);assert.deepEqual(makeTrafficFleet([],8),[]);
 });
 test('buses retain white/red livery, real wheels and curb-side doors; streetcars have distinct articulated bodies',()=>{
- const bus=ttcBusParts(),tram=ttcStreetcarParts();assert.equal(bus.filter(p=>p.tag==='tire').length,4);assert.ok(bus.filter(p=>p.tag==='curb-door').every(p=>p.p[0]<0));assert.equal(bus.find(p=>p.tag==='body').c,'#f4f3ec');assert.equal(bus.find(p=>p.tag==='red-belt').c,'#da291c');
+ const bus=ttcBusParts(),tram=ttcStreetcarParts();assert.equal(bus.filter(p=>p.tag==='tire').length,4);assert.ok(bus.filter(p=>p.tag==='curb-door').every(p=>p.p[0]<0));assert.equal(bus.find(p=>p.tag==='body').c,'#da291c');assert.equal(bus.find(p=>p.tag==='white-belt').c,'#f4f3ec');
  assert.equal(tram.filter(p=>p.tag==='module-body').length,5);assert.equal(tram.filter(p=>p.tag==='articulation').length,4);assert.ok(tram.some(p=>p.tag==='pantograph-contact'));
  for(const [parts,length]of [[bus,BUS_LENGTH],[tram,STREETCAR_LENGTH]])for(const p of parts){assert.ok(p.p.every(Number.isFinite)&&p.s.every(x=>x>0));const halfZ=p.shape==='wheel'?p.s[0]:p.s[2]/2;assert.ok(Math.abs(p.p[2])+halfZ<=length/2);}
 });
