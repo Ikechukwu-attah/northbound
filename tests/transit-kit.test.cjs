@@ -13,3 +13,5 @@ test('bus boarding hotspot meets the actual front doorway and keeps the approach
  // The entry centre must be empty across the curb-side shell, not just have a black decal.
  assert.ok(!open.some(p=>p.shape==='box'&&Math.abs(p.p[0]+.60)<p.s[0]/2&&Math.abs(p.p[1]-.9)<p.s[1]/2&&Math.abs(p.p[2]-2.13)<p.s[2]/2));
 });
+
+test('seated passenger hips shift forward without changing the navigable seat or its rotation',()=>{for(const mode of ['bus','subway','streetcar'])for(const seat of kit.transitSeats(mode)){const [x,y,z]=kit.seatedPassengerPosition(seat);assert.equal(y,seat.raised);assert.ok(Math.abs(Math.hypot(x-seat.x,z-seat.z)-.38)<1e-8);assert.ok(Math.sin(seat.rotation)*(x-seat.x)+Math.cos(seat.rotation)*(z-seat.z)>.37);}});

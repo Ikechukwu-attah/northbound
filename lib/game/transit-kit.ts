@@ -9,6 +9,11 @@ export type KitPart={p:[number,number,number];s:[number,number,number];c:string;
 export const TTC_INTERIOR={red:'#b21c2b',priority:'#24578c',silver:'#bfc4c5',panel:'#e7e7e4',black:'#242b2e',floor:'#737679',yellow:'#eab931',grip:'#a82530'};
 export const TTC_SEAT_HEIGHT=.49;
 export function transitSeats(kind:VehicleKind){return [-2,2].flatMap(x=>[-6,-4.5,-3,-1.5,0,1.5,3].map(z=>({x,z,width:1.05,depth:1.2,rotation:kind==='bus'&&z<=0?0:x<0?Math.PI/2:-Math.PI/2,raised:kind==='bus'&&z<-5?.2:0})));}
+/** Place the pelvis toward the front of the deep player-interaction seat so the
+ * shins and shoes clear its frame. This is a visual offset, not a nav change. */
+export function seatedPassengerPosition(seat:ReturnType<typeof transitSeats>[number]):[number,number,number]{
+ return [seat.x+Math.sin(seat.rotation)*.38,seat.raised,seat.z+Math.cos(seat.rotation)*.38];
+}
 export const TRANSIT_POLES=[[-.9,-5.5],[.9,1],[.9,5.8]] as const;
 export function cabinFittings(kind:VehicleKind):KitPart[]{
  const p:KitPart[]=[],c=TTC_INTERIOR,rail=kind==='subway'?c.silver:c.yellow;
