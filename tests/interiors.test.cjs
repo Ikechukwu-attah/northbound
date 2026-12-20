@@ -28,3 +28,18 @@ test('barista work happens at the staff station and retains one-shift payroll ru
 test('public cafe peers share a room but homes remain private',()=>{let a=cafe(),b=cafe();assert.equal(i.sameInterior(a,b),true);b.interior.place='scafe';assert.equal(i.sameInterior(a,b),false);a=act(fresh(),'enter_home');b=act(fresh(),'enter_home');assert.equal(i.sameInterior(a,b),false);a.social={householdId:'house'};b.social={householdId:'house'};assert.equal(i.sameInterior(a,b),true);delete b.interior;assert.equal(i.sameInterior(a,b),false);});
 test('leaving with an uneaten paid order refunds it without food rewards',()=>{let s=cafe();const before=s.cash;s=use(s,'counter','meal');s=use(s,'register');s.needs.hunger=20;s=done(act(s,'exit_home'));assert.equal(s.cash,before);assert.ok(s.needs.hunger<=20);assert.equal(s.interior,undefined);});
 test('a door-directed cafe walk enters only after arrival and refuses a closed venue',()=>{let s=fresh();s.minutes=540;s=act(s,'walk','queen',{mode:'enter-cafe'});assert.equal(s.journey.enterCafe,true);assert.equal(s.interior,undefined);s=e.applyCommand(s,{type:'arrive'},s.journey.startedAt+s.journey.seconds*1000+1,.5).state;assert.equal(s.interior.kind,'cafe');s=done(act(s,'exit_home'));s.position=w.entrance(w.placeById('home'));s.location='home';s.minutes=1200;s=act(s,'walk','queen',{mode:'enter-cafe'});s=e.applyCommand(s,{type:'arrive'},s.journey.startedAt+s.journey.seconds*1000+1,.5).state;assert.equal(s.interior,undefined);assert.equal(s.location,'queen');});
+
+test('office work requires the assigned building and station and accrues wages only once',()=>{
+ let s=fresh();s.job='developer';const role=l.ROLES.find(r=>r.id===s.job);while(!role.days.includes(require(dest+'/transit.js').gameDate(s.minutes).getUTCDay())||require(dest+'/calendar.js').holidayAt(s.minutes))s.minutes+=1440;s.minutes=Math.floor(s.minutes/1440)*1440+role.start*60;
+ assert.throws(()=>act(s,'enter_office',role.place),/assigned office/);s.position=w.entrance(w.placeById(role.place));s.location=role.place;s.district=w.placeById(role.place).district;
+ assert.throws(()=>act(s,'work'),/Enter the office/);s=act(s,'enter_office',role.place);assert.equal(s.interior.kind,'office');
+ const nav=i.interiorNavigation(s.interior,s.minutes);for(const item of nav.objects.filter(o=>o.use)){assert.ok(i.insideWalkable(item.use,nav),item.id);assert.deepEqual(i.interiorPath(nav.door,item.use,nav).at(-1),item.use);}
+ const before=s.life.unpaidGross,shifts=s.shifts,cash=s.cash;s=use(s,'workstation');assert.equal(s.shifts,shifts+1);assert.ok(s.life.unpaidGross>before);assert.equal(s.cash,cash);
+ assert.throws(()=>use(s,'workstation'),/already recorded|scheduled|missed|exhausted|concentrate|bathroom|ready/i);
+ s=e.migrateState(JSON.parse(JSON.stringify(s)));assert.equal(s.interior.kind,'office');s=done(act(s,'exit_home'));assert.deepEqual(s.position,w.entrance(w.placeById(role.place)));assert.equal(s.interior,undefined);
+});
+
+test('expanded office fit-out safely relocates an old save blocked by added desks',()=>{
+ let s=fresh();s.job='developer';s.position=w.entrance(w.placeById('reference'));s.location='reference';s=act(s,'enter_office','reference');
+ s.interior.position=[-4,-.1];const before=s.cash;const migrated=e.migrateState(s);assert.deepEqual(migrated.interior.position,i.interiorLayout(migrated.interior).door);assert.equal(migrated.cash,before);
+});

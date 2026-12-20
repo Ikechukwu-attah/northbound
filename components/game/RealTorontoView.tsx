@@ -1,0 +1,142 @@
+'use client';
+import Html from './ProjectedHtml';
+import {Canvas,useThree,type ThreeEvent} from '@react-three/fiber';
+import {OrbitControls} from '@react-three/drei';
+import {useCallback,useEffect,useMemo,useRef,useState,Component,type ReactNode} from 'react';
+import * as THREE from 'three';
+import {SceneEnvironment,usePbr} from './PhotorealAssets';
+import TorontoStreetDetails from './TorontoStreetDetails';
+import {daylightAt} from '@/lib/game/solar';
+import GeographicWalker,{type GeographicPlay} from './GeographicWalker';
+import type {GameState,Command} from '@/lib/game/engine';
+import {availableGeographicEntries,accessibleDoor,geographicArea,geoLength} from '@/lib/game/geographic-navigation';
+import {createTorontoMaterial,facadeStyle} from './toronto-materials';
+import {buildingAtTriangle,loadRealArea,namedRoadLabels,streetCamera,validateManifest,type AreaSummary,type RealArea,type RealBuilding,type RealManifest} from '@/lib/game/real-toronto';
+
+function BuildingMeshes({area,onBuilding,quality}:{area:RealArea;onBuilding:(b:RealBuilding)=>void;quality:boolean}){
+ const {invalidate}=useThree();const materials=useMemo(()=>quality?createTorontoMaterial(invalidate):null,[quality,invalidate]);
+ useEffect(()=>()=>materials?.dispose(),[materials]);
+ const geometry=useMemo(()=>{
+  const geo=new THREE.BufferGeometry();const points=area.vertices,values=area.indices,positions=new Float32Array(values.length*3),colors=new Float32Array(values.length*3),uv=new Float32Array(values.length*2),styles=new Float32Array(values.length);
+  const color=new THREE.Color(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3(),t=new THREE.Vector3();
+  const low=['#9c8778','#a69381','#9a7f6e','#b4a28f','#a18f80','#aeaba0'],tall=['#9caeb7','#9aa5a7','#b1b7b8','#879ca7','#a2b2b3'];
+  let record=0;
+  for(let i=0;i<values.length;i+=3){
+   const face=i/3;while(record<area.buildings.length-1&&face>=area.buildings[record][5]+area.buildings[record][6])record++;
+   const building=area.buildings[record],id=building[0],height=building[1],palette=height>35?tall:low;
+   for(let j=0;j<3;j++){const vertex=values[i+j]*3,offset=(i+j)*3;positions[offset]=points[vertex]*area.unit;positions[offset+1]=points[vertex+1]*area.unit;positions[offset+2]=points[vertex+2]*area.unit;}
+   a.fromArray(positions,i*3);b.fromArray(positions,(i+1)*3);c.fromArray(positions,(i+2)*3);
+   n.subVectors(b,a).cross(t.subVectors(c,a)).normalize();
+   const roof=Math.abs(n.y)>.48,style=facadeStyle(building,n.y);
+   color.set(id===2612?'#c1c0b9':roof?(height>35?'#777d7d':'#77716a'):quality&&style?(style===1?['#f6e7d6','#e6d2c1','#d7c0af','#ece7db','#d3b5a3'][Math.abs(id)%5]:style===2?['#d4dee0','#e9e4d8','#beced6','#dce8eb'][Math.abs(id)%4]:'#eee8df'):palette[Math.abs(id)%palette.length]);
+   color.multiplyScalar(.94+((Math.abs(id)%7)/7)*.12);
+   for(let j=0;j<3;j++){const offset=(i+j)*3,k=(i+j)*2; color.toArray(colors,offset);styles[i+j]=style;
+    // Project in true metre coordinates, preserving source footprint and height.
+    uv[k]=(Math.abs(n.x)>Math.abs(n.z)?positions[offset+2]-building[4]:positions[offset]-building[3])/(style===2?1.8:2.6);
+    uv[k+1]=positions[offset+1]/(style===2?3.15:3.1);
+   }
+  }
+  geo.setAttribute('position',new THREE.BufferAttribute(positions,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setAttribute('facadeUv',new THREE.BufferAttribute(uv,2));geo.setAttribute('facadeKind',new THREE.BufferAttribute(styles,1));geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
+ },[area,quality]);
+ useEffect(()=>()=>geometry.dispose(),[geometry]);
+ return <mesh geometry={geometry} castShadow receiveShadow onClick={(e:ThreeEvent<MouseEvent>)=>{if(e.delta>5||e.faceIndex==null)return;const found=buildingAtTriangle(area.buildings,e.faceIndex);if(found){e.stopPropagation();onBuilding(found);}}}>{materials?<primitive object={materials.material} attach="material" dispose={null}/>:<meshStandardMaterial vertexColors roughness={.77} metalness={.04} side={THREE.DoubleSide}/>}</mesh>;
+}
+function RoadSurface({area,quality}:{area:RealArea;quality:boolean}){
+ const geometry=useMemo(()=>{
+  const pos:number[][]=[[],[],[]],colors:number[][]=[[],[],[]];const c=new THREE.Color();
+  const triangle=(kind:number,col:string,pts:number[][])=>{c.set(col);for(const p of pts){pos[kind].push(...p);colors[kind].push(c.r,c.g,c.b)}};
+  const quad=(ax:number,az:number,bx:number,bz:number,width:number,y:number,col:string,kind:number)=>{
+   const len=Math.hypot(bx-ax,bz-az);if(len<.01)return;const dx=(bz-az)/len*width/2,dz=-(bx-ax)/len*width/2;const pts=[[ax+dx,y,az+dz],[bx+dx,y,bz+dz],[bx-dx,y,bz-dz],[ax-dx,y,az-dz]];
+   triangle(kind,col,[pts[0],pts[2],pts[1],pts[0],pts[3],pts[2]]);
+  };
+  const line=(width:number,y:number,points:RealArea['roads'][number]['points'],col:string,kind:number)=>{
+   for(let i=1;i<points.length;i++)quad(...points[i-1],...points[i],width,y,col,kind);
+   for(const [x,z] of points)for(let j=0;j<16;j++){const a=j*Math.PI/8,b=(j+1)*Math.PI/8,r=width/2;triangle(kind,col,[[x,y,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r]])}
+  };
+  for(const r of area.roads){
+   const rail=r.code===202001||r.code===202002,trail=r.code===204001||r.code===204002;
+   const walk=!rail&&!trail&&r.code!==201100&&r.code!==201101&&r.code!==201700;
+   if(walk)line(r.width+3.3,.026,r.points,'#d0cdca',1);
+   line(r.width,.061,r.points,rail?'#635f59':trail?'#a7a69b':'#b9b9b9',0);
+   if(r.code>=201200&&r.code<=201400){for(let i=1;i<r.points.length;i++){
+    const [ax,az]=r.points[i-1],[bx,bz]=r.points[i],d=Math.hypot(bx-ax,bz-az);if(d<8)continue;
+    for(let t=2;t<d-2;t+=10){const start=t/d,end=Math.min(t+4,d-2)/d;quad(ax+(bx-ax)*start,az+(bz-az)*start,ax+(bx-ax)*end,az+(bz-az)*end,.13,.078,'#dfcb8d',2);}
+   }}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos.flat(),3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors.flat(),3));const uv=[];for(let j=0;j<pos.length;j++)for(let k=0;k<pos[j].length;k+=3)uv.push(pos[j][k]/(j===1?3.2:5),pos[j][k+2]/(j===1?3.2:5));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));let current=0;pos.forEach((p,j)=>{g.addGroup(current,p.length/3,j);current+=p.length/3});g.computeVertexNormals();return g;
+ },[area]);useEffect(()=>()=>geometry.dispose(),[geometry]);
+ const asphalt=usePbr('asphalt_02',[1,1],quality),concrete=usePbr('concrete_pavement_02',[1,1],quality);
+ return <mesh geometry={geometry} receiveShadow><meshStandardMaterial attach="material-0" {...asphalt} color={quality?'#d1d1d1':'#4e5357'} roughness={.94} normalScale={new THREE.Vector2(.4,.4)} vertexColors side={THREE.DoubleSide}/><meshStandardMaterial attach="material-1" {...concrete} color="#e0dedb" roughness={.94} normalScale={new THREE.Vector2(.4,.4)} vertexColors side={THREE.DoubleSide}/><meshStandardMaterial attach="material-2" vertexColors roughness={.92} side={THREE.DoubleSide}/></mesh>;
+}
+function StreetLamps({area}:{area:RealArea}){
+ const positions=useMemo(()=>{
+  // Municipal source footprints are used as a conservative exclusion zone.
+  // Lamp placement is illustrative, not a surveyed street-furniture inventory.
+  const bounds=area.buildings.map(b=>{let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity;for(let k=b[5]*3;k<(b[5]+b[6])*3;k++){const index=area.indices[k]*3,x=area.vertices[index]*area.unit,z=area.vertices[index+2]*area.unit;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}return {minX,minZ,maxX,maxZ}});
+  const segments=area.roads.filter(r=>r.code>=201200&&r.code<=201500&&r.name).flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,width:r.width})));
+  const result:{x:number;z:number;yaw:number}[]=[];
+  const nearest=(x:number,z:number,a:number[],b:number[])=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)};
+  for(const s of segments){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],length=Math.hypot(dx,dz);if(length<18)continue;
+   for(let along=10;along<length-6;along+=32)for(const sign of [-1,1]){
+    const offset=s.width/2+1.05,x=s.a[0]+dx*along/length+sign*dz*offset/length,z=s.a[1]+dz*along/length-sign*dx*offset/length;
+    if(Math.abs(x)>area.radius-3||Math.abs(z)>area.radius-3||bounds.some(b=>x>b.minX-.65&&x<b.maxX+.65&&z>b.minZ-.65&&z<b.maxZ+.65)||segments.some(t=>t!==s&&nearest(x,z,t.a,t.b)<t.width/2+.5)||result.some(p=>Math.hypot(x-p.x,z-p.z)<23))continue;
+    result.push({x,z,yaw:Math.atan2(sign*dx/length,-sign*dz/length)});
+   }if(result.length>=180)break;
+  }return result;
+ },[area]);
+ const poles=useRef<THREE.InstancedMesh>(null),arms=useRef<THREE.InstancedMesh>(null),heads=useRef<THREE.InstancedMesh>(null);
+ const {invalidate}=useThree();
+ useEffect(()=>{if(!poles.current||!arms.current||!heads.current)return;const dummy=new THREE.Object3D();positions.forEach((p,k)=>{dummy.position.set(p.x,4.0,p.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();poles.current!.setMatrixAt(k,dummy.matrix);const x=Math.sin(p.yaw),z=Math.cos(p.yaw);dummy.rotation.y=p.yaw;dummy.position.set(p.x+z*.55,7.98,p.z-x*.55);dummy.updateMatrix();arms.current!.setMatrixAt(k,dummy.matrix);dummy.position.set(p.x+z*1.16,7.94,p.z-x*1.16);dummy.updateMatrix();heads.current!.setMatrixAt(k,dummy.matrix);});for(const mesh of [poles.current,arms.current,heads.current]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();}invalidate();},[positions,invalidate]);
+ if(!positions.length)return null;
+ return <><instancedMesh ref={poles} args={[undefined,undefined,positions.length]}><cylinderGeometry args={[.065,.13,8,10]}/><meshStandardMaterial color="#656d73" roughness={.5} metalness={.4}/></instancedMesh><instancedMesh ref={arms} args={[undefined,undefined,positions.length]}><boxGeometry args={[1.1,.10,.10]}/><meshStandardMaterial color="#656d73" roughness={.5} metalness={.4}/></instancedMesh><instancedMesh ref={heads} args={[undefined,undefined,positions.length]}><boxGeometry args={[.38,.12,.25]}/><meshStandardMaterial color="#9da6a8" emissive="#a5adb1" emissiveIntensity={.12} roughness={.48}/></instancedMesh></>
+}
+function UrbanGround({area,quality}:{area:RealArea;quality:boolean}){
+ const size=area.radius*2+120,texture=usePbr('concrete_pavement_02',[size/4.6,size/4.6],quality);
+ return <mesh rotation={[-Math.PI/2,0,0]} position={[0,0,0]} receiveShadow><planeGeometry args={[size,size]}/><meshStandardMaterial {...texture} color={quality?'#b9b9b0':area.id==='harbourfront'?'#9c9e96':'#a0a99a'} normalScale={new THREE.Vector2(.20,.20)} roughness={.99}/></mesh>;
+}
+function RealScene({area,view,labels,quality,onBuilding,play}:{area:RealArea;play?:GeographicPlay;view:'aerial'|'street';labels:boolean;quality:boolean;onBuilding:(b:RealBuilding)=>void}){
+ const {camera}=useThree();const controls=useRef<any>(null);
+ const maxHeight=Math.max(...area.buildings.map(b=>b[1]));
+ const street=useMemo(()=>streetCamera(area.roads,area.radius),[area]);
+ useEffect(()=>{
+  if(play)return;const r=area.radius;
+  if(view==='street'){camera.position.set(...street.position);controls.current?.target.set(...street.target);}
+  else{const h=Math.max(r*.32,maxHeight*.22);camera.position.set(r*1.47,Math.max(r*1.85,maxHeight*1.3),r*1.63);controls.current?.target.set(0,h,0);}
+  camera.updateProjectionMatrix();controls.current?.update();
+ },[area,view,camera,maxHeight,street,!!play]);
+ const names=useMemo(()=>namedRoadLabels(area.roads),[area]);
+ const light=play?daylightAt(play.game.minutes).light:1;
+ const focus=play?play.nav.nodes[play.game.geo!.node]:[street.position[0],street.position[2]];const sun=useRef<THREE.DirectionalLight>(null);useEffect(()=>{if(!sun.current)return;const p=view==='street'?focus:[0,0];sun.current.target.position.set(p[0],0,p[1]);sun.current.target.updateMatrixWorld();},[view,focus[0],focus[1]]);
+ return <><color attach="background" args={['#c9dbe4']}/><fog attach="fog" args={['#c9dbe4',area.radius*2.4,area.radius*6]}/>
+ {quality&&<SceneEnvironment outdoor day={light}/>}<hemisphereLight args={['#dcecff','#807765',quality?.69:1.9]}/><ambientLight intensity={quality?.16:.25}/>
+ <directionalLight ref={sun} position={view==='street'?[focus[0]-40,70,focus[1]+35]:[-area.radius*.8,area.radius*2.6,area.radius*.9]} color="#fff0db" intensity={quality?1.95*light+.10:2.7} castShadow={quality} shadow-mapSize={[2048,2048]} shadow-camera-left={view==='street'?-60:-area.radius*1.35} shadow-camera-right={view==='street'?60:area.radius*1.35} shadow-camera-top={view==='street'?60:area.radius*1.35} shadow-camera-bottom={view==='street'?-60:-area.radius*1.35} shadow-camera-far={view==='street'?220:area.radius*6} shadow-normalBias={.035} shadow-bias={-.0003}/>
+ <UrbanGround area={area} quality={quality}/>
+ <RoadSurface area={area} quality={quality}/>{view==='street'&&quality&&<TorontoStreetDetails area={area} focus={focus as [number,number]}/>}{view==='street'&&quality&&<StreetLamps area={area}/>}<BuildingMeshes area={area} quality={quality} onBuilding={onBuilding}/>
+ {labels&&names.map(r=><Html key={r.name} position={[r.point[0],3,r.point[1]]} center zIndexRange={[2,1]}><div className="real-toronto-road-label">{r.name}</div></Html>)}
+ {play&&<GeographicWalker play={play} controls={controls} view={view} area={area}/>}
+ <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={.12} minDistance={play?2:view==='street'?2:30} maxDistance={play?120:area.radius*5} minPolarAngle={.15} maxPolarAngle={Math.PI/2-.015}/>
+ </>;
+}
+class GeoBoundary extends Component<{children:ReactNode;onFail:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}componentDidCatch(){this.props.onFail()}render(){return this.state.failed?null:this.props.children}}
+export default function RealTorontoView({initialDistrict,onClose,quality,game,busy=false,send}:{initialDistrict:string;onClose:()=>void;quality:boolean;game:GameState|null;busy?:boolean;send:(c:Command)=>Promise<boolean>}){
+ const [manifest,setManifest]=useState<RealManifest|null>(null),[selected,setSelected]=useState(''),[area,setArea]=useState<RealArea|null>(null),[error,setError]=useState(''),[view,setView]=useState<'aerial'|'street'>('aerial'),[labels,setLabels]=useState(true),[building,setBuilding]=useState<RealBuilding|null>(null),[retry,setRetry]=useState(0);
+ const active=game?.geo,nav=active?geographicArea(active.area):undefined,entries=game?availableGeographicEntries(game):[];const [actionError,setActionError]=useState('');
+ const command=useCallback(async(c:Command)=>{setActionError('');if(!await send(c))setActionError('Action not available. Check your location, needs or building opening hours.');},[send]);
+ const play=game&&nav&&active&&area?.id===active.area?{game,nav,send:command,busy}:undefined;
+ const dialog=useRef<HTMLDivElement>(null);
+ useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!active){e.preventDefault();onClose();}if(e.key==='Tab'){const controls=dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),a[href]');if(controls?.length){const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}};document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);previous?.focus();};},[onClose,!!active]);
+ useEffect(()=>{const controller=new AbortController();setError('');fetch('/toronto/manifest.json',{signal:controller.signal}).then(r=>{if(!r.ok)throw new Error('Toronto map index unavailable.');return r.json()}).then(validateManifest).then(m=>{if(controller.signal.aborted)return;setManifest(m);setSelected(active?.area||entries[0]?.area||m.areas.find(a=>a.district===initialDistrict)?.id||m.areas[0].id);}).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Toronto map unavailable.');});return()=>controller.abort();},[initialDistrict,retry]);
+ useEffect(()=>{const summary=manifest?.areas.find(a=>a.id===selected);if(!summary)return;const c=new AbortController();setArea(null);setBuilding(null);setError('');loadRealArea(summary,c.signal).then(a=>{if(!c.signal.aborted)setArea(a)}).catch(e=>{if(!c.signal.aborted)setError(e instanceof Error?e.message:'Toronto area unavailable.');});return()=>c.abort();},[manifest,selected,retry]);
+ useEffect(()=>{if(active){setSelected(active.area);setView('street');}},[active?.area]);
+ const choose=useCallback((b:RealBuilding)=>setBuilding(b),[]);
+ return <div className="real-toronto" ref={dialog} role="dialog" aria-modal="true" aria-label={active?"Playable Toronto streets":"Real Toronto geographic preview"} tabIndex={-1}>
+  <header className="real-toronto-header"><div><h2>{active?manifest?.areas.find(a=>a.id===active.area)?.name||"Toronto streets":"Real Toronto"}</h2><p>{active&&game?game.name+" · "+String(Math.floor(game.minutes%1440/60)).padStart(2,"0")+":"+String(game.minutes%60).padStart(2,"0")+" · Energy "+Math.round(game.needs.energy)+"% · $"+(game.cash/100).toFixed(2):"Official 2026 building geometry and street centrelines"}</p></div>{!active?<button type="button" className="real-toronto-close" onClick={onClose}>Back to game</button>:<button type="button" className="real-toronto-close" disabled={busy||!!active.walk} onClick={()=>command({type:"geo_rest"})}>Rest · 1 hour</button>}</header>
+  <div className="real-toronto-controls"><label>Neighbourhood <select aria-label="Neighbourhood" value={selected} onChange={e=>setSelected(e.target.value)} disabled={!manifest||!!active}>{manifest?.areas.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label><div role="group" aria-label="Camera view"><button className={view==='aerial'?'active':''} onClick={()=>setView('aerial')} aria-pressed={view==='aerial'}>Aerial</button><button className={view==='street'?'active':''} onClick={()=>setView('street')} aria-pressed={view==='street'}>Street level</button><button onClick={()=>setLabels(v=>!v)} aria-pressed={labels}>Street names</button></div></div>
+  <div className="real-toronto-canvas" aria-label="Interactive 3D geographic model">
+   {area&&!error?<GeoBoundary key={area.id} onFail={()=>setError('The 3D renderer could not open on this device.')}><Canvas frameloop={active?.walk?"always":"demand"} shadows={quality} camera={{position:[600,800,600],fov:48,near:.4,far:4000}} dpr={[1,quality?1.5:1]} gl={{antialias:quality,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.12}} fallback={<p className="real-toronto-loading">WebGL is required for the 3D geographic view.</p>}><RealScene area={area} view={view} labels={labels} quality={quality} onBuilding={choose} play={play}/></Canvas></GeoBoundary>:<div role="status" className="real-toronto-loading">{error?<><p>{error}</p><button onClick={()=>setRetry(v=>v+1)}>Retry</button></>:'Loading municipal building meshes…'}</div>}
+   {area&&building&&!active&&<aside className="real-toronto-building"><button onClick={()=>setBuilding(null)} aria-label="Close building details">×</button><strong>Municipal building {building[0]}</strong><span>{building[1].toLocaleString(undefined,{maximumFractionDigits:1})} m source model height</span>{building[2]!==null&&<span>Recorded height: {building[2].toLocaleString(undefined,{maximumFractionDigits:1})} m</span>}<small>City of Toronto 3D Massing · 2026</small></aside>}
+  </div>
+  {active&&nav&&game?<div className="geo-actions"><div>{active.walk?<><strong>Walking {Math.round(geoLength(nav,active.walk.path))} m</strong><button disabled={busy} onClick={()=>command({type:"geo_cancel"})}>Stop walk</button></>:<strong>Choose a marked building or click the sidewalk.</strong>}</div><div>{nav.doors.map(d=><div key={d.place}><span>{d.label}</span>{active.node===d.node?<>{accessibleDoor(game,d)&&<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_building",id:d.place})}>Enter building</button>}<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_leave",id:d.place})}>Return to city map</button></>:<button disabled={busy||!!active.walk} onClick={()=>command({type:"geo_walk",id:d.place})}>Walk to door</button>}</div>)}</div>{actionError&&<p role="alert">{actionError}</p>}</div>:<div className="geo-actions">{entries.filter(e=>e.area===selected).map(e=><button key={e.door.place} disabled={busy||!area} className="real-toronto-close" onClick={()=>command({type:"geo_enter",id:e.door.place})}>Walk real streets from {e.door.label}</button>)}{!entries.some(e=>e.area===selected)&&<span>To walk here, first reach a supported entrance on the city map.</span>}{actionError&&<p role="alert">{actionError}</p>}</div>}
+  <footer className="real-toronto-footer"><div>{area?<strong>{area.buildings.length.toLocaleString()} source buildings · {area.roads.length} road/rail/path segments</strong>:<strong>Geographic preview</strong>}<p>Actual source meshes and road positions; architectural material and street-furniture approximations, estimated road widths and flattened terrain. {active?"Walking routes use recorded sidewalk presence, inferred crossings and simulated doorways; interiors are fictional.":"Supported areas have playable sidewalks and connected entrances. Other areas remain geographic previews."}</p></div><a href="https://open.toronto.ca/open-data-licence/" target="_blank" rel="noreferrer">Contains information licensed under the Open Government Licence – Toronto.</a></footer>
+ </div>;
+}

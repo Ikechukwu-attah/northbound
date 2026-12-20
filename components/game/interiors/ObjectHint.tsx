@@ -1,5 +1,6 @@
 'use client';
-import {Html} from '@react-three/drei';
+import Html from '../ProjectedHtml';
+
 import {useFrame,useThree} from '@react-three/fiber';
 import {useRef,type ReactNode} from 'react';
 import * as THREE from 'three';

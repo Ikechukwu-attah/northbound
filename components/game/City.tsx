@@ -1,6 +1,7 @@
 'use client';
+import Html from './ProjectedHtml';
 import {Canvas,useFrame,useThree,type ThreeEvent} from '@react-three/fiber';
-import {OrbitControls,Html} from '@react-three/drei';
+import {OrbitControls} from '@react-three/drei';
 import {useEffect,useMemo,useRef,useState,Component,type ReactNode} from 'react';
 import * as THREE from 'three';
 import Human from './Human';

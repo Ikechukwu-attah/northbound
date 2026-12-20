@@ -1,0 +1,20 @@
+{
+  "male-dark": [
+    "/characters/realistic/male-dark.glb.gz.part00",
+    "/characters/realistic/male-dark.glb.gz.part01",
+    "/characters/realistic/male-dark.glb.gz.part02"
+  ],
+  "male-light": [
+    "/characters/realistic/male-light.glb.gz.part00",
+    "/characters/realistic/male-light.glb.gz.part01",
+    "/characters/realistic/male-light.glb.gz.part02"
+  ],
+  "female-dark": [
+    "/characters/realistic/female-dark.glb.gz.part00",
+    "/characters/realistic/female-dark.glb.gz.part01"
+  ],
+  "female-light": [
+    "/characters/realistic/female-light.glb.gz.part00",
+    "/characters/realistic/female-light.glb.gz.part01"
+  ]
+}
