@@ -151,3 +151,5 @@
 @media(max-width:620px){.mapped-header-actions{max-width:45%}.mapped-header-actions button{font-size:10px;padding:7px 9px}}
 
 .human-preview-unavailable{height:100%;display:grid;place-content:center;text-align:center;padding:24px;color:#52664f;font-size:13px;line-height:1.5;background:#e4e9d8}
+
+.street-only-label{font-size:12px;font-weight:600;color:#45684e;padding:7px 9px;white-space:nowrap}

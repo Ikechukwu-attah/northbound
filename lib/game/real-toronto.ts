@@ -64,9 +64,10 @@ export function namedRoadLabels(roads:RealRoad[],max=11){
 export function streetCamera(roads:RealRoad[],radius:number,prefer?:RegExp){
  // Choose an actual named road segment nearest the area's centre. Use the
  // centreline for this camera preview, not the gameplay walking coordinates.
- let best:{a:GeoPoint;b:GeoPoint;score:number}|null=null;
- for(const r of roads){if(!r.name||r.code<201200||r.code>201500)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<12)continue;const score=Math.hypot((a[0]+b[0])/2,(a[1]+b[1])/2)+(prefer&&!prefer.test(r.name)?radius*4:0);if(!best||score<best.score)best={a,b,score};}}
- if(!best)return {position:[0,3,radius/3] as [number,number,number],target:[0,5,0] as [number,number,number]};
- const {a,b}=best;const pos:GeoPoint=[a[0]+(b[0]-a[0])*.22,a[1]+(b[1]-a[1])*.22],look:GeoPoint=[a[0]+(b[0]-a[0])*.78,a[1]+(b[1]-a[1])*.78];
- return {position:[pos[0],2.7,pos[1]] as [number,number,number],target:[look[0],4,look[1]] as [number,number,number]};
+ let best:{a:GeoPoint;b:GeoPoint;score:number;width:number}|null=null;
+ for(const r of roads){if(!r.name||r.code<201200||r.code>201500)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<12)continue;const score=Math.hypot((a[0]+b[0])/2,(a[1]+b[1])/2)+(prefer&&!prefer.test(r.name)?radius*4:0);if(!best||score<best.score)best={a,b,score,width:r.width};}}
+ if(!best)return {position:[0,1.8,radius/3] as [number,number,number],target:[0,1.8,0] as [number,number,number]};
+ const {a,b,width}=best;const len=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+ const side=width/2+.65,pos:GeoPoint=[a[0]+(b[0]-a[0])*.22+dz*side,a[1]+(b[1]-a[1])*.22-dx*side],look:GeoPoint=[a[0]+(b[0]-a[0])*.78,a[1]+(b[1]-a[1])*.78];
+ return {position:[pos[0],1.8,pos[1]] as [number,number,number],target:[look[0],2.0,look[1]] as [number,number,number]};
 }
