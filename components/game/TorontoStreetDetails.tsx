@@ -1,0 +1,27 @@
+'use client';
+import {useMemo} from 'react';
+import type {RealArea,GeoPoint} from '@/lib/game/real-toronto';
+import {geographicArea} from '@/lib/game/geographic-navigation';
+import trees from '@/data/toronto/trees.json';
+import {DetailFallback,DetailInstances} from './PhotorealAssets';
+export const segmentDistance=(p:GeoPoint,a:GeoPoint,b:GeoPoint)=>{const dx=b[0]-a[0],dz=b[1]-a[1],s=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*s,p[1]-a[1]-dz*s)};
+function Details({area,focus}:{area:RealArea;focus:GeoPoint}){
+ const props=useMemo(()=>{
+  const nav=geographicArea(area.id),edges=nav?.edges.map(([a,b])=>[nav.nodes[a],nav.nodes[b]] as const)||[];
+  const clear=(p:GeoPoint,margin:number)=>edges.every(([a,b])=>segmentDistance(p,a,b)>margin);
+  const source=(trees as Record<string,number[][]>)[area.id]||[];
+  const plants=source.filter(([x,z])=>clear([x,z],.72)).map(([x,z],i)=>({x,z,yaw:(i*1.723)%6.28,scale:.85+(i%7)*.09}));
+  const cars:{x:number;z:number;yaw:number;scale:number}[]=[];
+  const roads=area.roads.filter(r=>r.code>=201200&&r.code<=201500&&r.name).flatMap(r=>r.points.slice(1).map((b,i)=>({a:r.points[i],b,w:r.width})));
+  for(const s of roads){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],len=Math.hypot(dx,dz);if(len<32||s.w<7.2)continue;
+   for(let d=13;d<len-10;d+=19){const sign=1,x=s.a[0]+dx*d/len+sign*dz*(s.w/2-1.25)/len,z=s.a[1]+dz*d/len-sign*dx*(s.w/2-1.25)/len,p:[number,number]=[x,z];
+    if(Math.max(Math.abs(x),Math.abs(z))>area.radius-5||!clear(p,2.8)||roads.some(r=>r!==s&&segmentDistance(p,r.a,r.b)<r.w/2+1.6)||cars.some(c=>Math.hypot(c.x-x,c.z-z)<8))continue;
+    cars.push({x,z,yaw:Math.atan2(dx,dz),scale:1});
+   }if(cars.length>=65)break;
+  }
+  return {plants,cars};
+ },[area]);
+ const near=useMemo(()=>{const d=(p:{x:number;z:number})=>Math.hypot(p.x-focus[0],p.z-focus[1]);return {plants:props.plants.filter(p=>d(p)<125).sort((a,b)=>d(a)-d(b)).slice(0,32),cars:props.cars.filter(p=>d(p)<140).sort((a,b)=>d(a)-d(b)).slice(0,20)}},[props,focus[0],focus[1]]);
+ return <><DetailInstances name="detail-tree" poses={near.plants}/><DetailInstances name="detail-sedan" poses={near.cars}/></>;
+}
+export default function TorontoStreetDetails({area,focus}:{area:RealArea;focus:GeoPoint}){return <DetailFallback><Details area={area} focus={focus}/></DetailFallback>}
