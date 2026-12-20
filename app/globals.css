@@ -153,3 +153,9 @@
 .human-preview-unavailable{height:100%;display:grid;place-content:center;text-align:center;padding:24px;color:#52664f;font-size:13px;line-height:1.5;background:#e4e9d8}
 
 .street-only-label{font-size:12px;font-weight:600;color:#45684e;padding:7px 9px;white-space:nowrap}
+
+.street-movement-pad{position:absolute;bottom:12px;left:14px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:5px;z-index:9;touch-action:none}
+.street-movement-pad button{border:1px solid #3c5649;border-radius:8px;background:rgba(245,248,240,.92);color:#27493e;font-size:21px;line-height:1;touch-action:none;user-select:none}
+.street-movement-pad button:first-child{grid-column:2}.street-movement-pad button:nth-child(2){grid-column:1;grid-row:2}.street-movement-pad button:nth-child(3){grid-column:2;grid-row:2}.street-movement-pad button:nth-child(4){grid-column:3;grid-row:2}
+.street-movement-pad button:active{background:#476851;color:white}
+@media(pointer:fine) and (min-width:761px){.street-movement-pad{display:none}}

@@ -47,7 +47,7 @@ export function journeyPosition(j:Journey,now=Date.now()):Point{return pointAlon
 export function fareFor(s:GameState){const capped=s.fareMonth===fareMonth(s.minutes)&&s.paidFares>=FARE.monthlyCap;const transfer=s.paidFares>0&&s.minutes<s.transferUntil&&s.minutes>=s.transferUntil-FARE.transferMinutes;return capped||transfer?0:FARE.adult;}
 export function applyCommand(original:GameState,c:Command,now=Date.now(),roll=Math.random()):{state:GameState;message:string;notifications:string[]}{
  const s=migrateState(original);let message='';const spot=placeById(s.location);
- const geographicResult=geographicCommand(s,c,now);if(geographicResult!==null){if(!['geo_walk','geo_arrive','geo_cancel'].includes(c.type))log(s,geographicResult);return {state:s,message:geographicResult,notifications:[geographicResult]};}
+ const geographicResult=geographicCommand(s,c,now);if(geographicResult!==null){if(!['geo_walk','geo_arrive','geo_cancel','geo_move'].includes(c.type))log(s,geographicResult);return {state:s,message:geographicResult,notifications:[geographicResult]};}
  const transitResult=transitInteriorCommand(s,c,now);if(transitResult!==null){if(!['transit_walk','transit_tick'].includes(c.type))log(s,transitResult);return {state:s,message:transitResult,notifications:[transitResult]};}
  const interiorResult=interiorCommand(s,c,now);if(interiorResult!==null){if(!['interior_walk','interior_cancel'].includes(c.type))log(s,interiorResult);return {state:s,message:interiorResult,notifications:[interiorResult]};}
  if(s.journey&&!['arrive','cancel'].includes(c.type))throw new Error('Finish your journey before taking another action.');

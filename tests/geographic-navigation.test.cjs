@@ -46,3 +46,34 @@ test('every mapped neighbourhood has a playable public interior, connected walki
   assert.equal(act(exitMove,'geo_leave',d.place).geo,undefined);
  }
 });
+
+const roam=require(dest+'/geographic-roam.js');
+const move=(s,point)=>e.applyCommand(s,{type:'geo_move',point},1000,.5).state;
+const roamStart=()=>act(initial('home'),'geo_enter','home');
+test('every mapped entrance and graph edge supports continuous collision-aware walking',()=>{
+ for(const a of g.geographicAreas){
+  for(const d of a.doors)assert.ok(roam.validFreeStreetPoint(a.id,a.nodes[d.node]),a.id+' '+d.place);
+  for(const [i,j] of a.edges)assert.ok(roam.freeStreetSegment(a.id,a.nodes[i],a.nodes[j]),a.id+' '+i+' '+j);
+ }
+});
+test('free walking leaves the entrance circle, persists exact coordinates, and routes back to the door',()=>{
+ let s=roamStart();const a=g.geographicArea(s.geo.area),home=a.doors.find(d=>d.place==='home'),origin=a.nodes[s.geo.node];
+ const end=Array.from({length:32},(_,i)=>[origin[0]+Math.cos(i*Math.PI/16)*4,origin[1]+Math.sin(i*Math.PI/16)*4]).find(p=>roam.freeStreetSegment(a.id,origin,p));
+ assert.ok(end);
+ for(let i=1;i<=10;i++)s=move(s,[origin[0]+(end[0]-origin[0])*i/10,origin[1]+(end[1]-origin[1])*i/10]);
+ assert.deepEqual(s.geo.point,end);assert.ok(roam.streetDistance(origin,s.geo.point)>3.9);
+ assert.deepEqual(e.migrateState(JSON.parse(JSON.stringify(s))).geo.point,end);
+ assert.equal(g.geoAtNode(a,s.geo,home.node),false);assert.throws(()=>act(s,'geo_building','home'),/entrance/);
+ assert.throws(()=>move(s,[end[0]+20,end[1]]),/blocks/);assert.throws(()=>move(s,[NaN,0]),/valid/);
+ const back=finish(act(s,'geo_walk','home'));assert.equal(back.geo.point,undefined);assert.equal(act(back,'geo_building','home').interior.kind,'home');
+});
+test('swept building collision blocks crossings and map-edge escapes; free distance advances time',()=>{
+ let s=roamStart();const a=g.geographicArea(s.geo.area),p=a.nodes[s.geo.node],bounds=require('../data/toronto/geographic-collision.json')[a.id];
+ const box=bounds.boxes.find(b=>{const z=(b[1]+b[3])/2;return roam.validFreeStreetPoint(a.id,[b[0]-.4,z])&&roam.validFreeStreetPoint(a.id,[b[2]+.4,z])});
+ assert.ok(box);const z=(box[1]+box[3])/2;assert.equal(roam.freeStreetSegment(a.id,[box[0]-.4,z],[box[2]+.4,z]),false);
+ assert.equal(roam.validFreeStreetPoint(a.id,[bounds.radius+1,0]),false);
+ const q=Array.from({length:16},(_,i)=>[p[0]+Math.cos(i*Math.PI/8)*.51,p[1]+Math.sin(i*Math.PI/8)*.51]).find(q=>roam.freeStreetSegment(a.id,p,q));
+ assert.ok(q);const mins=s.minutes;
+ for(let i=0;i<158;i++)s=move(s,i%2?p:q);
+ assert.equal(s.minutes,mins+1);assert.ok(s.geo.freeMetres<1);
+});
