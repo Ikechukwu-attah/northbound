@@ -149,3 +149,5 @@
 @media(max-width:620px){.mapped-welcome-caption{right:14px;top:84px;bottom:auto;font-size:11px}.travel-world{padding:105px 8px 180px}.travel-world-map{width:100%}.travel-world-map>.city-map{max-height:calc(100vh - 320px)}.travel-world-note{padding:8px}.travel-world-note span{font-size:10px}}
 .mapped-header-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}.mapped-header-actions button{font-size:12px;white-space:normal}.mapped-header-actions .real-toronto-close{white-space:normal}
 @media(max-width:620px){.mapped-header-actions{max-width:45%}.mapped-header-actions button{font-size:10px;padding:7px 9px}}
+
+.human-preview-unavailable{height:100%;display:grid;place-content:center;text-align:center;padding:24px;color:#52664f;font-size:13px;line-height:1.5;background:#e4e9d8}
