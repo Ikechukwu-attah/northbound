@@ -1,5 +1,6 @@
 import {stationProfile,MAPPED_STATION,centerPlatform} from './station-profiles';
 import {transitSeats,TRANSIT_POLES,surfaceBoarding} from './transit-kit';
+import {metricMode,metricObject,metricObstacles} from './metric-cabin';
 import type {GameState,Command} from './engine';
 import {fareFor} from './engine';
 import {advanceLife} from './life';
@@ -23,15 +24,16 @@ export function transitObjects(t:TransitState):TransitObject[]{
  if(t.stage==='platform')return [{id:'board',label:'Board '+(t.mode==='subway'?'train':t.mode),point:t.mode==='subway'?[3,-2]:surfaceBoarding(t.mode).door,use:t.mode==='subway'?[1.5,-2]:surfaceBoarding(t.mode).landing},{id:'street',label:'Exit to street',point:[0,6.5],use:[0,5.5]}];
  if(t.stage==='exit')return [{id:'street',label:'Walk out of station',point:[0,6.5],use:[0,5.5]}];
  const sub=t.mode==='subway';
- return [...(!t.validated?[{id:'reader',label:'Tap card · Fare $'+(FARE.adult/100).toFixed(2),point:[1.8,6.6] as Point,use:[.3,6] as Point}]:[]),
+ const targets:TransitObject[]=[...(!t.validated?[{id:'reader',label:'Tap card · Fare $'+(FARE.adult/100).toFixed(2),point:[1.8,6.6] as Point,use:[.3,6] as Point}]:[]),
  ...[-3,0,3].map((z,n)=>({id:'seat-'+n,label:'Sit here',point:[-2,z] as Point,use:[-.6,z] as Point})),
  {id:'stand',label:'Stand · Hold rail',point:[1,1] as Point,use:[0,1] as Point},
  ...(sub?[]:[{id:'request',label:t.requested?'Stop requested':'Request stop / exit',point:[1.8,-4.5] as Point,use:[.4,-4.5] as Point}]),
  {id:'door',label:t.stage==='boarding'?'Step back off at '+stopById(t.legs[t.index].from)!.name:t.stage==='arrival'?'Exit at '+stopById(t.legs[t.index].to)!.name:sub?'Exit door · opens at the stop':'Exit door · wait for stop',point:[2.8,5] as Point,use:[.7,5] as Point}];
+ return metricMode(t.mode)?targets.map(o=>({...o,...metricObject(t.mode,o.id,t.legs[t.index].line,t.stage)})):targets;
 }
 export function transitLayout(t:TransitState):HomeLayout{
- const vehicle=inVehicle(t),objects=vehicle?transitSeats(t.mode).map((seat,n)=>({...seat,id:'chair'+n,kind:'chair' as const})):t.stage==='outside'||t.stage==='entrance'?[]:[{id:'platform-bench',kind:'chair' as const,x:-4,z:0,width:1.4,depth:3}];
- return {tier:'room',width:vehicle?6:12,depth:vehicle?18:14,door:[0,5.5],doors:[],objects,walls:vehicle?[...TRANSIT_POLES.map(([x,z])=>({x,z,width:.08,depth:.08})),...(t.mode==='bus'?[{x:-1.75,z:8,width:2.7,depth:1.8}]:t.mode==='streetcar'?[{x:-1.5,z:7.7,width:1.1,depth:1.1}]:[])]:t.stage==='outside'?[{x:0,z:-2,width:12,depth:.3}]:t.stage==='entrance'?[{x:0,z:-2,width:12,depth:.7}]:t.mode==='subway'?[{x:4.4,z:0,width:.3,depth:14},...(centerPlatform(transitStop(t).id,t.legs[t.index].line)?[{x:-4.4,z:0,width:.3,depth:14}]:[])]:[{x:5.2,z:0,width:1.9,depth:14}],bathroom:{x:0,z:0,width:0,depth:0},palette:{floor:'#aaa99e',wall:'#e4e2d7',accent:'#da291c'}};
+ const vehicle=inVehicle(t),metric=vehicle&&metricMode(t.mode),objects=vehicle?(metric?metricObstacles(t.mode,t.legs[t.index].line):transitSeats(t.mode)).map((seat,n)=>({...seat,id:'chair'+n,kind:'chair' as const})):t.stage==='outside'||t.stage==='entrance'?[]:[{id:'platform-bench',kind:'chair' as const,x:-4,z:0,width:1.4,depth:3}];
+ return {tier:'room',width:vehicle?6:12,depth:vehicle?18:14,door:[0,5.5],doors:[],objects,walls:vehicle?metric?[]:[...TRANSIT_POLES.map(([x,z])=>({x,z,width:.08,depth:.08})),...(t.mode==='bus'?[{x:-1.75,z:8,width:2.7,depth:1.8}]:t.mode==='streetcar'?[{x:-1.5,z:7.7,width:1.1,depth:1.1}]:[])]:t.stage==='outside'?[{x:0,z:-2,width:12,depth:.3}]:t.stage==='entrance'?[{x:0,z:-2,width:12,depth:.7}]:t.mode==='subway'?[{x:4.4,z:0,width:.3,depth:14},...(centerPlatform(transitStop(t).id,t.legs[t.index].line)?[{x:-4.4,z:0,width:.3,depth:14}]:[])]:[{x:5.2,z:0,width:1.9,depth:14}],bathroom:{x:0,z:0,width:0,depth:0},palette:{floor:'#aaa99e',wall:'#e4e2d7',accent:'#da291c'}};
 }
 export function transitPosition(t:TransitState,now=Date.now()):Point{return t.movement?pointAlong(t.movement.path,Math.max(0,Math.min(1,(now-t.movement.startedAt)/(t.movement.seconds*1000)))):t.position;}
 export function transitStatus(t:TransitState,now=Date.now()){
@@ -82,7 +84,7 @@ function operate(s:GameState,id:string,now:number){
 export function transitInteriorCommand(s:GameState,c:Command,now:number):string|null{
  if(c.type==='transit'&&c.mode==='playable'){
   if(s.interior)throw new Error('Exit your home or café first.');if(s.journey||s.transit)throw new Error('Finish your journey first.');const from=c.origin?stopById(c.origin):nearestStop(s.position),to=stopById(c.id||'');if(!from)throw new Error('Choose a boarding stop.');if(distance(s.position,from.point)>3)throw new Error('Walk to '+from.name+' first.');if(!to)throw new Error('Choose an exit stop.');const route=transitRoute(from.id,to.id),night=!serviceOpen(s.minutes);delete s.life.restSeat;
-  const t:TransitState={layoutVersion:3,origin:from.id,destination:to.id,legs:route.legs,index:0,stage:'entrance',mode:'subway',night,paid:false,requested:false,readyAt:now+2500,position:[0,5.5]};t.mode=modeFor(t);if(t.mode!=='subway')t.stage='platform';else if(stationProfile(from.id))t.stage='outside';s.transit=t;return transitStatus(t,now);
+  const t:TransitState={layoutVersion:4,origin:from.id,destination:to.id,legs:route.legs,index:0,stage:'entrance',mode:'subway',night,paid:false,requested:false,readyAt:now+2500,position:[0,5.5]};t.mode=modeFor(t);if(t.mode!=='subway')t.stage='platform';else if(stationProfile(from.id))t.stage='outside';s.transit=t;return transitStatus(t,now);
  }
  const t=s.transit;if(!t){if(c.type.startsWith('transit_'))throw new Error('Enter a station or board at a stop first.');return null;}
  if(c.type==='transit_tick'){
@@ -113,4 +115,4 @@ export function transitInteriorCommand(s:GameState,c:Command,now:number):string|
 }
 
 /** Added seat rows must not leave an older save inside furniture or following an obsolete route. */
-export function migrateTransitInterior(s:GameState){const t=s.transit;if(!t||t.layoutVersion===3)return;const layout=transitLayout(t),path=t.movement?.path;const blocked=!insideWalkable(t.position,layout)||path?.some((p,n)=>n>0&&!interiorSegment(path[n-1],p,layout));if(blocked){t.position=inVehicle(t)?[.5,6]:t.stage==='outside'||t.stage==='entrance'?[0,5.5]:[0,4];delete t.movement;delete t.seat;}t.layoutVersion=3;}
+export function migrateTransitInterior(s:GameState){const t=s.transit;if(!t||t.layoutVersion===4)return;const layout=transitLayout(t),path=t.movement?.path;const savedSeat=inVehicle(t)&&t.seat&&metricMode(t.mode)?metricObject(t.mode,t.seat,t.legs[t.index].line,t.stage):undefined;if(savedSeat&&!t.movement){t.position=savedSeat.use;t.layoutVersion=4;return;}const blocked=!insideWalkable(t.position,layout)||path?.some((p,n)=>n>0&&!interiorSegment(path[n-1],p,layout));if(blocked){t.position=inVehicle(t)?[.5,6]:t.stage==='outside'||t.stage==='entrance'?[0,5.5]:[0,4];delete t.movement;delete t.seat;}t.layoutVersion=4;}
