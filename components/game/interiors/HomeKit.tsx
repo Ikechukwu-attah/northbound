@@ -1,27 +1,41 @@
 'use client';
-import {useLayoutEffect,useMemo,useRef,Suspense,Component,type ReactNode} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,Suspense,Component,type ReactNode} from 'react';
 import {useFrame,useLoader,type ThreeEvent} from '@react-three/fiber';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import type {HomeLayout,Furniture,Wall,Door} from '@/lib/game/interiors';
 type Part={p:[number,number,number];s:[number,number,number];color:string;object?:string};
 /** Original modular low-poly furnishings. Shared box geometry + per-instance colour. */
-function pieces(o:Furniture,accent:string):Part[]{const out:Part[]=[];const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>out.push({p:[o.x+x,y,o.z+z],s:[w,h,d],color,object:o.use?o.id:undefined});const wood='#a57954',dark='#394947',cream='#f5ead6';
+function pieces(o:Furniture,accent:string,office=false):Part[]{const out:Part[]=[];const box=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>out.push({p:[o.x+x,y,o.z+z],s:[w,h,d],color,object:o.use?o.id:undefined});const wood=office?'#eeeeec':'#a57954',dark=office?'#34383b':'#394947',cream='#f5ead6';
  if(o.kind==='bed'){box(0,.35,0,o.width,.55,o.depth,wood);box(0,.7,0,o.width-.12,.25,o.depth-.1,cream);box(0,.9,.6,o.width-.13,.12,o.depth-1.4,accent);box(0,.95,-o.depth/2+.55,o.width-.35,.24,.65,'#fffaf0');box(0,1.2,-o.depth/2,.18+o.width,1.6,.17,wood);}
  if(o.kind==='sofa'){box(0,.4,0,o.width,.65,o.depth,accent);box(0,1.05,.5,o.width,.8,.25,accent);for(const x of [-o.width/2+.15,o.width/2-.15])box(x,.85,0,.3,.65,o.depth,accent);for(const x of [-.65,.65])box(x,.83,-.1,1.1,.18,.8,'#d1d9ba');}
  if(['stove','sink'].includes(o.kind)){box(0,.65,0,o.width,1.3,o.depth,'#e7dfca');box(0,1.35,0,o.width+.08,.12,o.depth+.06,'#6a7973');if(o.kind==='stove'){box(0,.67,.72,1.1,.65,.04,dark);box(0,1.04,.75,.75,.06,.06,cream);for(const x of [-.4,.4])for(const z of [-.33,.33]){box(x,1.43,z,.38,.035,.38,'#263632');box(x,1.45,z,.2,.035,.2,'#5d6e67');}}else{box(0,1.43,0,.9,.04,.75,'#c2d3cf');box(0,1.46,0,.65,.04,.5,'#6c9a9e');box(0,1.66,-.45,.08,.5,.08,'#c4d2cc');box(0,1.9,-.32,.08,.06,.3,'#c4d2cc');}}
  if(o.kind==='shower'){box(0,.12,0,o.width,.2,o.depth,'#e8eee8');box(0,1.5,-.65,o.width,2.7,.09,'#a4c5bf');box(-.63,1.5,0,.07,2.7,o.depth,'#c1d8d1');box(.35,2.65,-.35,.08,.12,.5,dark);box(.35,2.65,-.1,.3,.08,.3,dark);box(0,.26,0,.12,.03,.12,dark);}
  if(o.kind==='toilet'){box(0,.35,.12,.6,.65,.7,'#e9ede4');box(0,.72,.12,.8,.15,.9,'#ffffff');box(0,.82,.12,.43,.04,.53,'#9bafa6');box(0,1,-.42,.78,.85,.3,'#f4f5eb');box(.23,1.45,-.4,.11,.03,.1,'#798c84');}
  if(['desk','table'].includes(o.kind)){box(0,1.15,0,o.width,.16,o.depth,wood);for(const x of [-o.width/2+.15,o.width/2-.15])for(const z of [-o.depth/2+.15,o.depth/2-.15])box(x,.55,z,.12,1.1,.12,dark);if(o.kind==='desk'){box(0,1.28,0,.85,.05,.55,dark);box(0,1.65,.23,.85,.7,.06,dark);box(0,1.65,.19,.72,.55,.02,'#a0d3c2');box(.75,1.4,0,.2,.35,.2,'#f0ece0');}else{box(0,1.3,0,.55,.08,.55,'#e7e1c8');box(0,1.43,0,.3,.2,.3,'#ba6d4a');}}
- if(o.kind==='wardrobe'){box(0,1.3,0,o.width,2.6,o.depth,'#bd976c');box(.52,1.3,.3,.06,.5,.05,dark);box(.52,1.3,-.3,.06,.5,.05,dark);}
+ if(o.kind==='wardrobe'){box(0,1.3,0,o.width,2.6,o.depth,office?'#dce0e2':'#bd976c');box(.52,1.3,.3,.06,.5,.05,dark);box(.52,1.3,-.3,.06,.5,.05,dark);}
  if(o.kind==='plant'){box(0,.35,0,.6,.7,.6,'#b97559');box(0,.85,0,.1,.5,.1,'#61705a');box(0,1.3,0,.8,.7,.6,'#4d7455');box(.15,1.7,.1,.5,.5,.5,'#75905d');}
  if(o.kind==='chair'){box(0,.5,0,.9,.15,.9,accent);box(0,1,-.38,.9,1,.15,accent);for(const x of [-.35,.35])for(const z of [-.35,.35])box(x,.25,z,.1,.5,.1,wood);}
- if(o.kind==='counter'||o.kind==='register'){box(0,.7,0,o.width,1.4,o.depth,accent);box(0,1.45,0,o.width+.15,.15,o.depth+.15,wood);if(o.kind==='counter'){box(-2,1.85,-.35,1.5,.7,.8,'#71857f');box(-2,2.05,.1,1.1,.3,.1,'#263d36');box(.9,1.8,0,1.5,.6,.9,'#b7d3c7');for(const x of [.4,.9,1.4])box(x,1.58,.1,.3,.15,.35,'#d8a15c');}else{box(0,1.8,0,.5,.55,.12,'#314941');box(0,1.81,.08,.38,.4,.03,'#bed8b9');}}
+ if(o.kind==='counter'||o.kind==='register'){box(0,.7,0,o.width,1.4,o.depth,office?'#e5e7e7':accent);box(0,1.45,0,o.width+.15,.15,o.depth+.15,wood);if(o.kind==='counter'&&office){box(0,.80,o.depth/2,.87*o.width,.80,.04,'#c6cbd0');box(0,1.7,-.25,.7,.45,.1,dark)}else if(o.kind==='counter'){box(-2,1.85,-.35,1.5,.7,.8,'#71857f');box(-2,2.05,.1,1.1,.3,.1,'#263d36');box(.9,1.8,0,1.5,.6,.9,'#b7d3c7');for(const x of [.4,.9,1.4])box(x,1.58,.1,.3,.15,.35,'#d8a15c');}else{box(0,1.8,0,.5,.55,.12,'#314941');box(0,1.81,.08,.38,.4,.03,'#bed8b9');}}
  if(o.kind==='worktop'){box(0,1.1,0,o.width,.15,o.depth,wood);box(0,1.4,0,.5,.5,.4,'#738980');}
  return out;
 }
 function InstancedParts({parts,onObject,onHover}:{parts:Part[];onObject?:(id:string)=>void;onHover?:(id:string|null)=>void}){const ref=useRef<THREE.InstancedMesh>(null);useLayoutEffect(()=>{const mesh=ref.current;if(!mesh)return;const dummy=new THREE.Object3D(),color=new THREE.Color();parts.forEach((p,i)=>{dummy.position.set(...p.p);dummy.scale.set(...p.s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,color.set(p.color))});mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();},[parts]);const click=(e:ThreeEvent<MouseEvent>)=>{if(!onObject)return;e.stopPropagation();const id=parts[e.instanceId??-1]?.object;if(id&&e.delta<5)onObject?.(id)};return <instancedMesh castShadow receiveShadow ref={ref} args={[undefined,undefined,parts.length]} onClick={click} onPointerMove={e=>{if(onHover){const id=parts[e.instanceId??-1]?.object;onHover(id||null);}}} onPointerOut={()=>onHover?.(null)}><boxGeometry/><meshStandardMaterial roughness={.92}/></instancedMesh>}
-function CutawayWall({wall,w,d,color}:{wall:Wall;w:number;d:number;color:string}){const ref=useRef<THREE.Group>(null);useFrame(({camera})=>{if(!ref.current)return;const side=wall.side,normal=side==='north'?[0,-1]:side==='south'?[0,1]:side==='east'?[1,0]:side==='west'?[-1,0]:wall.width>wall.depth?[0,1]:[1,0];ref.current.visible=normal[0]*camera.position.x+normal[1]*camera.position.z<0;});return <group ref={ref}><mesh castShadow receiveShadow position={[wall.x,1.6,wall.z]}><boxGeometry args={[wall.width,3.2,wall.depth]}/><meshStandardMaterial color={color}/></mesh><mesh position={[wall.x,.15,wall.z]}><boxGeometry args={[wall.width+.03,.15,wall.depth+.03]}/><meshStandardMaterial color="#f7eedb"/></mesh>{wall.side&&wall.width>3&&<><mesh position={[wall.x,2,wall.z+(wall.side==='north'?.11:-.11)]}><boxGeometry args={[2.4,1.3,.08]}/><meshStandardMaterial color="#8db6bb" emissive="#adc9d1" emissiveIntensity={.25}/></mesh><mesh position={[wall.x,2,wall.z+(wall.side==='north'?.17:-.17)]}><boxGeometry args={[.07,1.3,.08]}/><meshStandardMaterial color="#f4e8d4"/></mesh></>}</group>}
+function CutawayWall({wall,color,office,immersive}:{wall:Wall;color:string;office:boolean;immersive:boolean}){
+ const ref=useRef<THREE.Group>(null);
+ useFrame(({camera})=>{if(!ref.current)return;const side=wall.side,normal=side==='north'?[0,-1]:side==='south'?[0,1]:side==='east'?[1,0]:side==='west'?[-1,0]:wall.width>wall.depth?[0,1]:[1,0];ref.current.visible=immersive||normal[0]*camera.position.x+normal[1]*camera.position.z<0;});
+ const horizontal=wall.width>wall.depth,windowed=office&&(wall.side==='north'||wall.side==='west'),span=horizontal?wall.width:wall.depth,normalZ=wall.side==='north'?1:wall.side==='south'?-1:0,normalX=wall.side==='west'?1:wall.side==='east'?-1:0;
+ const count=windowed?Math.max(1,Math.floor((span-(wall.side==='north'?5:1))/3.2)):0;
+ return <group ref={ref}><mesh castShadow receiveShadow position={[wall.x,1.6,wall.z]}><boxGeometry args={[wall.width,3.2,wall.depth]}/><meshStandardMaterial color={color} roughness={.9}/></mesh>
+ <mesh position={[wall.x,.09,wall.z]}><boxGeometry args={[wall.width+.03,.16,wall.depth+.03]}/><meshStandardMaterial color={office?'#c5c8c9':'#f7eedb'} roughness={.65}/></mesh>
+ {windowed&&Array.from({length:count},(_,n)=>{const offset=-span/2+1.7+n*3.2;return <group key={n} position={[wall.x+normalX*.12+(horizontal?offset:0),1.82,wall.z+normalZ*.12+(horizontal?0:offset)]} rotation={[0,horizontal?0:Math.PI/2,0]}>
+ <mesh><boxGeometry args={[3.03,2.3,.07]}/><meshStandardMaterial color="#48545e" metalness={.35} roughness={.42}/></mesh>
+ <mesh position={[0,0,.052]}><boxGeometry args={[2.88,2.15,.03]}/><meshStandardMaterial color="#a8c0d4" emissive="#9cb4c9" emissiveIntensity={.18} metalness={.12} roughness={.24}/></mesh>
+ {[-.48,.48].map(x=><mesh key={x} position={[x,0,.079]}><boxGeometry args={[.05,2.15,.055]}/><meshStandardMaterial color="#7c8790" metalness={.44} roughness={.43}/></mesh>)}
+ <mesh position={[0,-1.12,.10]}><boxGeometry args={[3.05,.07,.30]}/><meshStandardMaterial color="#e5e8e8" roughness={.4}/></mesh></group>})}
+ {!office&&wall.side&&horizontal&&wall.width>3&&<group position={[wall.x,2,wall.z+normalZ*.13]}><mesh><boxGeometry args={[2.4,1.3,.08]}/><meshStandardMaterial color="#8db6bb" emissive="#adc9d1" emissiveIntensity={.25}/></mesh><mesh position={[0,0,normalZ*.06]}><boxGeometry args={[.07,1.3,.08]}/><meshStandardMaterial color="#f4e8d4"/></mesh></group>}
+ </group>
+}
 function RoomDoor({door:d,player,occupied,onSelect,onHover}:{door:Door;player:[number,number];occupied:boolean;onSelect:(id:string)=>void;onHover:(id:string|null)=>void}){
  const hinge=useRef<THREE.Group>(null);useFrame((_,dt)=>{if(hinge.current){const open=!occupied&&Math.hypot(player[0]-d.x,player[1]-d.z)<2.8;hinge.current.rotation.y=THREE.MathUtils.damp(hinge.current.rotation.y,open?-Math.PI*.48:0,9,dt)}});
  return <group position={[d.x,0,d.z]} onClick={e=>{e.stopPropagation();if(e.delta<5)onSelect(d.id)}} onPointerOver={()=>onHover(d.id)} onPointerOut={()=>onHover(null)}>
@@ -31,23 +45,58 @@ function RoomDoor({door:d,player,occupied,onSelect,onHover}:{door:Door;player:[n
  {d.privacy&&<mesh position={[.35,1.6,-.11]}><boxGeometry args={[.2,.2,.04]}/><meshStandardMaterial color={occupied?'#c66b50':'#91c580'}/></mesh>}
  </group>;
 }
-const MODEL_SIZES:Record<string,[number,number]>={bed:[2,3.1],sofa:[3,1.35],desk:[2.8,1.25],table:[3,1.8],chair:[.9,.9],wardrobe:[1.1,1.7],plant:[.8,.8]};
+const MODEL_SIZES:Record<string,[number,number]>={bed:[2,3.1],sofa:[3,1.35],desk:[2.8,1.25],table:[3,1.8],chair:[.9,.9],wardrobe:[1.1,1.7],plant:[.8,.8],counter:[3.3,1.3]};
 function Furnishing({o,source,onObject,onHover}:{o:Furniture;source:THREE.Object3D;onObject:(id:string)=>void;onHover:(id:string|null)=>void}){
  const clone=useMemo(()=>{const model=source.clone(true);model.traverse(n=>{if(n instanceof THREE.Mesh){n.castShadow=true;n.receiveShadow=true}});return model},[source]);
  const size=MODEL_SIZES[o.kind];
- return <group position={[o.x,0,o.z]} scale={[o.width/size[0],1,o.depth/size[1]]} dispose={null} onClick={e=>{e.stopPropagation();if(o.use&&e.delta<5)onObject(o.id)}} onPointerOver={()=>onHover(o.use?o.id:null)} onPointerOut={()=>onHover(null)}><primitive object={clone}/></group>
+ return <group position={[o.x,0,o.z]} rotation={[0,o.rotation||0,0]} scale={[o.width/size[0],1,o.depth/size[1]]} dispose={null} onClick={e=>{e.stopPropagation();if(o.use&&e.delta<5)onObject(o.id)}} onPointerOver={()=>onHover(o.use?o.id:null)} onPointerOut={()=>onHover(null)}><primitive object={clone}/></group>
+}
+/** Explicit gzip handling avoids silently depending on a particular static host's
+ * Content-Encoding settings; the original furniture remains a fallback. */
+class FurnitureLoader extends GLTFLoader{
+ override load(url:string,onLoad:(gltf:GLTF)=>void,onProgress?:(event:ProgressEvent)=>void,onError?:(error:unknown)=>void){
+  const loader=new THREE.FileLoader(this.manager);loader.setResponseType('arraybuffer');
+  loader.load(url,async data=>{try{let buffer=data as ArrayBuffer;const bytes=new Uint8Array(buffer);
+   if(bytes[0]===0x1f&&bytes[1]===0x8b){if(typeof DecompressionStream==='undefined')throw new Error('Compressed model unsupported');buffer=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}
+   this.parse(buffer,'',onLoad,onError);
+  }catch(error){onError?.(error)}},onProgress,onError);
+ }
 }
 function DetailedFurnishings({layout,onObject,onHover}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void}){
- const {scene}=useLoader(GLTFLoader,'/toronto/furnishings.glb');
- const models=layout.objects.map(o=>({o,source:MODEL_SIZES[o.kind]?scene.getObjectByName('furn-'+o.kind):undefined}));
- const remaining=useMemo(()=>models.filter(m=>!m.source).flatMap(m=>pieces(m.o,layout.palette.accent)),[layout,scene]);
+ const {scene}=useLoader(FurnitureLoader,'/toronto/furnishings.glb.gz');
+ const office=layout.tier==='office';
+ const models=layout.objects.map(o=>({o,source:MODEL_SIZES[o.kind]?(office?scene.getObjectByName('furn-office-'+o.kind):undefined)||scene.getObjectByName('furn-'+o.kind):undefined}));
+ const remaining=useMemo(()=>models.filter(m=>!m.source).flatMap(m=>pieces(m.o,layout.palette.accent,office)),[layout,scene]);
  return <>{models.filter(m=>m.source).map(({o,source})=><Furnishing key={o.id} o={o} source={source!} onObject={onObject} onHover={onHover}/>)}{remaining.length>0&&<InstancedParts parts={remaining} onObject={onObject} onHover={onHover}/>}</>
 }
 class FurnitureBoundary extends Component<{children:ReactNode;fallback:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?this.props.fallback:this.props.children}}
-export default function HomeKit({layout:l,onObject,onHover,onFloor,player,privacy=false,quality=false}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void;onFloor:(e:ThreeEvent<MouseEvent>)=>void;player:[number,number];privacy?:boolean;quality?:boolean}){
- const furniture=useMemo(()=>l.objects.flatMap(o=>pieces(o,l.palette.accent)),[l]);const tiles=useMemo(()=>{const p:Part[]=[];for(let x=-l.width/2+.5;x<l.width/2;x++)for(let z=-l.depth/2+.5;z<l.depth/2;z++)p.push({p:[x,-.08,z],s:[.98,.16,.98],color:x>l.width/2-4.4&&z<-l.depth/2+4?'#d0dad2':(Math.round(x+z)%3?'#c3a27e':l.palette.floor)});return p},[l]);
+/** Small seamless procedural surface textures, generated once per rendered room. */
+function floorMap(office:boolean,tile=false){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d')!;
+ const pixels=ctx.createImageData(256,256);let seed=7283;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4,n=(random()-.5)*(office?22:10);
+  let rgb:number[];
+  if(tile){const seam=x<2||y<2;rgb=seam?[156,159,160]:[219,221,220];}
+  else if(office){const seam=x<2||y<2, weave=(Math.sin(x*2.75)*Math.sin(y*2.5))*5;rgb=seam?[92,96,99]:[133+weave,139+weave,146+weave];}
+  else{const plank=Math.floor(y/32),grain=4*Math.sin(x*.075+Math.sin(y*.38)*2)+3*Math.sin(y*1.7+x*.02),seam=y%32<2||(x+(plank%2)*128)%256<1;rgb=seam?[105,81,60]:[174+grain+(plank%3)*5,143+grain+(plank%3)*4,110+grain+(plank%3)*3];}
+  for(let c=0;c<3;c++)pixels.data[i+c]=rgb[c]+n;pixels.data[i+3]=255;
+ }ctx.putImageData(pixels,0,0);const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
+function SurfaceFloor({layout:l,onFloor}:{layout:HomeLayout;onFloor:(e:ThreeEvent<MouseEvent>)=>void}){
+ const office=l.tier==='office';const maps=useMemo(()=>{const main=floorMap(office),bath=floorMap(false,true);main.repeat.set(l.width/(office?1.3:3.3),l.depth/(office?1.3:1.8));bath.repeat.set(l.bathroom.width/1.15,l.bathroom.depth/1.15);return {main,bath}},[office,l]);
+ useEffect(()=>()=>{maps.main.dispose();maps.bath.dispose()},[maps]);
+ return <group onClick={onFloor}><mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[l.width,l.depth]}/><meshStandardMaterial color="white" map={maps.main} roughness={office?.97:.81}/></mesh>
+ <mesh position={[l.bathroom.x,.007,l.bathroom.z]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[l.bathroom.width,l.bathroom.depth]}/><meshStandardMaterial map={maps.bath} roughness={.6}/></mesh></group>
+}
+function OfficeCeiling({layout:l}:{layout:HomeLayout}){
+ return <group><mesh position={[0,3.27,0]}><boxGeometry args={[l.width,.13,l.depth]}/><meshStandardMaterial color="#e5e7e7" roughness={.94}/></mesh>
+ {[-6,0,6].flatMap(x=>[-4,0,4].map(z=><group key={x+':'+z} position={[x,3.17,z]}><mesh><boxGeometry args={[2.2,.09,.40]}/><meshStandardMaterial color="#c2c7cc" roughness={.65}/></mesh><mesh position={[0,-.054,0]}><boxGeometry args={[2.08,.035,.33]}/><meshStandardMaterial color="#f5f9ff" emissive="#eaf3ff" emissiveIntensity={.65}/></mesh></group>))}</group>
+}
+export default function HomeKit({layout:l,onObject,onHover,onFloor,player,privacy=false,quality=false,immersive=false}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void;onFloor:(e:ThreeEvent<MouseEvent>)=>void;player:[number,number];privacy?:boolean;quality?:boolean;immersive?:boolean}){
+ const furniture=useMemo(()=>l.objects.flatMap(o=>pieces(o,l.palette.accent,l.tier==='office')),[l]);const tiles=useMemo(()=>{const p:Part[]=[];for(let x=-l.width/2+.5;x<l.width/2;x++)for(let z=-l.depth/2+.5;z<l.depth/2;z++)p.push({p:[x,-.08,z],s:[.98,.16,.98],color:x>l.width/2-4.4&&z<-l.depth/2+4?'#d0dad2':(l.tier==='office'?(Math.round(x+z)%3?'#858b92':'#90949b'):(Math.round(x+z)%3?'#c3a27e':l.palette.floor))});return p},[l]);
  const fallback=<InstancedParts parts={furniture} onObject={onObject} onHover={onHover}/>;
- return <><group onClick={onFloor}><InstancedParts parts={tiles}/></group>{quality?<FurnitureBoundary fallback={fallback}><Suspense fallback={fallback}><DetailedFurnishings layout={l} onObject={onObject} onHover={onHover}/></Suspense></FurnitureBoundary>:fallback}{l.walls.map((wall,i)=><CutawayWall key={i} wall={wall} w={l.width} d={l.depth} color={l.palette.wall}/>)}{l.doors.map(d=><RoomDoor key={d.id} door={d} player={player} occupied={!!d.privacy&&privacy} onSelect={onObject} onHover={onHover}/>)}
+ return <>{quality?<SurfaceFloor layout={l} onFloor={onFloor}/>:<group onClick={onFloor}><InstancedParts parts={tiles}/></group>}{quality?<FurnitureBoundary fallback={fallback}><Suspense fallback={fallback}><DetailedFurnishings layout={l} onObject={onObject} onHover={onHover}/></Suspense></FurnitureBoundary>:fallback}{l.walls.map((wall,i)=><CutawayWall key={i} wall={wall} color={l.palette.wall} office={l.tier==='office'} immersive={immersive}/>)}{l.doors.map(d=><RoomDoor key={d.id} door={d} player={player} occupied={!!d.privacy&&privacy} onSelect={onObject} onHover={onHover}/>)}
+ {immersive&&l.tier==='office'&&<OfficeCeiling layout={l}/>}
  {privacy&&<group position={[l.bathroom.x,0,l.bathroom.z]}>{[-1,1].map(sign=><group key={sign}><mesh position={[sign*l.bathroom.width/2,1.6,0]}><boxGeometry args={[.16,3.2,l.bathroom.depth]}/><meshStandardMaterial color={l.palette.wall}/></mesh>{sign===-1?<mesh position={[0,1.6,-l.bathroom.depth/2]}><boxGeometry args={[l.bathroom.width,3.2,.16]}/><meshStandardMaterial color={l.palette.wall}/></mesh>:<>{[[-1.4,1.6],[1.7,1]].map(([x,w])=><mesh key={x} position={[x,1.6,l.bathroom.depth/2]}><boxGeometry args={[w,3.2,.16]}/><meshStandardMaterial color={l.palette.wall}/></mesh>)}</>}</group>)}<mesh position={[0,3.22,0]}><boxGeometry args={[l.bathroom.width,.12,l.bathroom.depth]}/><meshStandardMaterial color="#d5e1d5"/></mesh></group>}
  </>;
 }

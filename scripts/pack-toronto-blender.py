@@ -6,9 +6,9 @@ Usage:
 
 Produces one compressed, indexed asset per area for Three.js. Source building
 IDs, vertical dimensions and original roof/wall topology are preserved subject
-to deterministic deduplication, coplanar dissolve, mesh decimation and 5 cm
-quantization, and adaptive spatial vertex clustering on non-manifold models
-that resist Blender decimation. No fabricated building shapes are substituted.
+to deterministic deduplication, 5 cm quantization and geographically bounded spatial clustering for dense models.
+No unconstrained vertex-collapse or polygon merging is used: complex source geometry
+previously developed malformed surfaces with those methods. No fabricated building shapes are substituted.
 """
 import argparse
 import collections
@@ -18,14 +18,13 @@ import math
 import pathlib
 import sys
 import bpy
-import bmesh
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 SCALE=20 # twenty integer units per metre
 # A bounded, mobile-friendly mesh target, with extra detail for tall landmarks.
-TARGET=650
-LANDMARK_TARGET=2200
+TARGET=1800
+LANDMARK_TARGET=9000
 
 def key(p):return tuple(round(float(v)*SCALE) for v in p)
 
@@ -66,21 +65,9 @@ def make_mesh(parts, name):
     if not faces:return None
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces);mesh.validate(verbose=False);mesh.update()
-    bm=bmesh.new();bm.from_mesh(mesh)
-    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.025)
-    bmesh.ops.dissolve_degenerate(bm,edges=list(bm.edges),dist=.015)
-    # Preserve non-coplanar source surfaces: merge redundant triangles on flat faces.
-    bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(1.5),verts=list(bm.verts),edges=list(bm.edges),use_dissolve_boundaries=False)
-    bmesh.ops.triangulate(bm,faces=list(bm.faces),quad_method='BEAUTY',ngon_method='BEAUTY')
-    if not bm.faces:bm.free();bpy.data.meshes.remove(mesh);return None
-    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free();mesh.update()
+    # Avoid aggressive vertex collapse and planar merging across complex,
+    # disconnected source components. Keep the original triangulated faces.
     obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
-    target=LANDMARK_TARGET if max(p["height"] for p in parts)>100 else TARGET
-    if len(mesh.polygons)>target:
-        bpy.context.view_layer.objects.active=obj
-        dec=obj.modifiers.new("Bounded display mesh","DECIMATE")
-        dec.decimate_type='COLLAPSE';dec.ratio=target/len(mesh.polygons);dec.use_collapse_triangulate=True
-        bpy.ops.object.modifier_apply(modifier=dec.name)
     return obj
 
 def clustered(vertices, triangles, target):
@@ -88,8 +75,8 @@ def clustered(vertices, triangles, target):
     spatial cluster fallback preserves averaged source positions, bounds errors
     to a local cube, and eliminates triangles collapsed by simplification."""
     if len(triangles)<=target:return vertices,triangles
-    cell=.22;best=(vertices,triangles)
-    while cell<=3.0:
+    cell=.12;best=(vertices,triangles)
+    while cell<=.60:
         bins={};remap=[];sums=[];counts=[]
         for v in vertices:
             k=tuple(math.floor(x/cell) for x in v)
@@ -129,7 +116,7 @@ def main():
             base=len(vertices)//3;first=len(indices)//3
             local_vertices=[(v.co.x,v.co.z,-v.co.y) for v in mesh.vertices]
             local_faces=[tuple(t.vertices) for t in mesh.loop_triangles]
-            local_vertices,local_faces=clustered(local_vertices,local_faces,4200 if max(p["height"] for p in parts)>100 else 1800)
+            local_vertices,local_faces=clustered(local_vertices,local_faces,LANDMARK_TARGET if max(p["height"] for p in parts)>100 else TARGET)
             for v in local_vertices:
                 # Convert Blender Z-up to game Y-up (proper signed axis permutation).
                 vertices.extend(key(v))
@@ -146,15 +133,24 @@ def main():
         out={k:raw[k] for k in ("version","id","name","district","anchor","radius","source","roads")}
         out.update({"unit":1/SCALE,"vertices":vertices,"indices":indices,"buildings":records,
             "sourceParts":len(raw["buildings"]),"roadNames":road_names,
-            "geometryPipeline":"City of Toronto 2026 3D Multipatch → Blender planar dissolve, bounded decimation and adaptive vertex clustering; foundations concealed where source height permits; terrain flattened; 5 cm quantization"})
+            "geometryPipeline":"City of Toronto 2026 3D Multipatch → Blender source triangulation and bounded local vertex clustering (max 0.60 m cells; no unconstrained decimation or polygon merging); foundations concealed where source height permits; terrain flattened; 5 cm quantization"})
         packed=json.dumps(out,separators=(",",":"),allow_nan=False).encode()
         target=args.out/(raw["id"]+".json.gz")
         # Set mtime zero for reproducible assets.
-        target.write_bytes(gzip.compress(packed,compresslevel=9,mtime=0))
-        print(f"PACKED {raw['id']} {len(records)} buildings, {len(indices)//3} triangles, {target.stat().st_size//1024} KiB",flush=True)
+        compressed=gzip.compress(packed,compresslevel=9,mtime=0)
+        # Split only large binary assets into bounded static chunks. They form
+        # a single gzip stream (not individually compressed JSON fragments).
+        for existing in args.out.glob(target.name+".part*"):existing.unlink()
+        chunks=[]
+        if len(compressed)>750*1024:
+            target.unlink(missing_ok=True)
+            for i,offset in enumerate(range(0,len(compressed),750*1024)):
+                name=target.name+f".part{i:02d}";(args.out/name).write_bytes(compressed[offset:offset+750*1024]);chunks.append("/toronto/"+name)
+        else:target.write_bytes(compressed)
+        print(f"PACKED {raw['id']} {len(records)} buildings, {len(indices)//3} triangles, {len(compressed)//1024} KiB",flush=True)
         manifests.append({k:out[k] for k in ("id","name","district","anchor","radius")} | {
             "buildings":len(records),"triangles":len(indices)//3,"roads":len(raw["roads"]),"path":"/toronto/"+target.name,
-            "sourceDate":raw["source"]["buildingDate"]})
+            "sourceDate":raw["source"]["buildingDate"],**({"parts":chunks} if chunks else {})})
     if not args.only:
         (args.out/"manifest.json").write_text(json.dumps({"version":1,"areas":manifests},indent=2)+"\n")
 if __name__=="__main__":main()

@@ -1,7 +1,7 @@
 import type {Point} from './world';
 export type HomeTier='room'|'basement'|'apartment'|'two-bedroom';
 export type FurnitureKind='bed'|'stove'|'sink'|'shower'|'toilet'|'sofa'|'desk'|'table'|'wardrobe'|'plant'|'counter'|'register'|'chair'|'worktop';
-export type Furniture={id:string;kind:FurnitureKind;x:number;z:number;width:number;depth:number;use?:Point;label?:string;action?:string;zone?:'bedroom'|'shared'|'bathroom'};
+export type Furniture={id:string;kind:FurnitureKind;x:number;z:number;width:number;depth:number;rotation?:number;use?:Point;label?:string;action?:string;zone?:'bedroom'|'shared'|'bathroom'};
 export type Wall={x:number;z:number;width:number;depth:number;side?:'north'|'south'|'east'|'west'};
 export type Door={id:string;x:number;z:number;width:number;label:string;privacy?:boolean};
 export type HomeLayout={tier:HomeTier|'cafe'|'bank'|'office';width:number;depth:number;door:Point;doors:Door[];objects:Furniture[];walls:Wall[];bathroom:{x:number;z:number;width:number;depth:number};palette:{floor:string;wall:string;accent:string}};
@@ -59,13 +59,19 @@ export function bankLayout():HomeLayout{
 /** Fictional workplace fit-out: it is not a survey of a real private office. */
 export function officeLayout():HomeLayout{
  const cached=layouts.get('office');if(cached)return cached;
- const l=shell('office',22,16);l.palette={floor:'#bfb8aa',wall:'#e3e7e5',accent:'#42676c'};
+ const l=shell('office',22,16);l.palette={floor:'#8e959e',wall:'#e5e9eb',accent:'#4a5664'};
  l.objects=[{id:'reception',kind:'counter',x:-7,z:4.5,width:3.3,depth:1.3,use:[-7,2.9],label:'Reception',action:'reception'},
   {id:'workstation',kind:'desk',x:-5.8,z:-4.6,width:2.8,depth:1.25,use:[-5.8,-3],label:'Use workstation · scheduled shift',action:'office_work'},
+  {id:'workstation-chair',kind:'chair',x:-4.68,z:-3.38,width:.9,depth:.9,rotation:Math.PI},
   {id:'colleague-desk',kind:'desk',x:-2,z:-4.6,width:2.8,depth:1.25},
+  {id:'colleague-chair',kind:'chair',x:-.95,z:-3.38,width:.9,depth:.9,rotation:Math.PI},
+  {id:'analyst-desk',kind:'desk',x:2,z:-4.6,width:2.8,depth:1.25},
+  {id:'analyst-chair',rotation:Math.PI,kind:'chair',x:2,z:-3.05,width:.9,depth:.9},
+  {id:'team-desk',kind:'desk',x:-4,z:-.1,width:2.8,depth:1.25},
+  {id:'team-chair',rotation:Math.PI,kind:'chair',x:-4,z:1.2,width:.9,depth:.9},
   {id:'meeting-table',kind:'table',x:1.3,z:1.4,width:3.1,depth:2},
-  {id:'meeting-chair-a',kind:'chair',x:1.3,z:3.2,width:.9,depth:.9},
-  {id:'meeting-chair-b',kind:'chair',x:3.6,z:1.4,width:.9,depth:.9},
+  {id:'meeting-chair-a',rotation:Math.PI,kind:'chair',x:1.3,z:3.2,width:.9,depth:.9},
+  {id:'meeting-chair-b',rotation:-Math.PI/2,kind:'chair',x:3.6,z:1.4,width:.9,depth:.9},
   {id:'break-sofa',kind:'sofa',x:7,z:5.3,width:3,depth:1.35,use:[7,3.7],label:'Rest in break area · 30 min',action:'office_rest'},
   {id:'supply',kind:'wardrobe',x:-9.7,z:-.6,width:1.1,depth:1.7,use:[-8.1,-.6],label:'Collect cleaning supplies · scheduled shift',action:'office_clean'},
   {id:'office-plant',kind:'plant',x:9.7,z:1,width:.8,depth:.8}];

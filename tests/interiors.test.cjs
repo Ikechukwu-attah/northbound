@@ -38,3 +38,8 @@ test('office work requires the assigned building and station and accrues wages o
  assert.throws(()=>use(s,'workstation'),/already recorded|scheduled|missed|exhausted|concentrate|bathroom|ready/i);
  s=e.migrateState(JSON.parse(JSON.stringify(s)));assert.equal(s.interior.kind,'office');s=done(act(s,'exit_home'));assert.deepEqual(s.position,w.entrance(w.placeById(role.place)));assert.equal(s.interior,undefined);
 });
+
+test('expanded office fit-out safely relocates an old save blocked by added desks',()=>{
+ let s=fresh();s.job='developer';s.position=w.entrance(w.placeById('reference'));s.location='reference';s=act(s,'enter_office','reference');
+ s.interior.position=[-4,-.1];const before=s.cash;const migrated=e.migrateState(s);assert.deepEqual(migrated.interior.position,i.interiorLayout(migrated.interior).door);assert.equal(migrated.cash,before);
+});

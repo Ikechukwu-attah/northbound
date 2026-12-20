@@ -127,3 +127,11 @@
 .real-toronto-building{position:absolute;right:16px;bottom:16px;max-width:280px;display:flex;flex-direction:column;gap:6px;background:#ffffffef;border:1px solid #bfd0c8;border-radius:10px;box-shadow:0 4px 24px #263e3b33;padding:16px 36px 16px 16px;font-size:12px}.real-toronto-building button{position:absolute;right:5px;top:5px;border:0;padding:4px 9px;font-size:17px}.real-toronto-building small{font-size:10px;color:#667972}
 .real-toronto-footer{background:#fff;padding:10px clamp(14px,3vw,32px);display:flex;gap:18px;align-items:center;justify-content:space-between;font-size:11px;border-top:1px solid #d8e1da}.real-toronto-footer p{margin:4px 0;line-height:1.45;color:#5d6b67}.real-toronto-footer a{max-width:260px;color:#315c4c;font-size:10px;text-decoration:underline}
 @media(max-width:620px){.real-toronto-header{padding:12px 14px}.real-toronto-header h2{font-size:19px}.real-toronto-header p{font-size:10px}.real-toronto-controls{padding:8px 12px;gap:8px}.real-toronto-controls label{width:100%;justify-content:space-between}.real-toronto-controls [role=group]{width:100%;justify-content:stretch}.real-toronto-controls button{flex:1;white-space:nowrap;font-size:10px;padding:7px 8px}.real-toronto-footer{flex-direction:column;gap:3px;align-items:flex-start;font-size:10px}.real-toronto-footer a{max-width:none}.real-toronto-building{max-width:230px;bottom:8px;right:8px;font-size:10px}.real-toronto-close{font-size:11px!important}}
+
+/* Interior camera mode is a real gameplay camera, not a separate preview. */
+.interior-heading .interior-camera-switch{pointer-events:auto;margin-top:9px;min-height:34px;padding:7px 15px;border:1px solid #c8d2d9;border-radius:7px;background:#f5f8fa;color:#303e49;font:600 12px var(--font-inter,Arial,sans-serif);cursor:pointer;box-shadow:0 1px 5px #263c4915}
+.interior-heading .interior-camera-switch[aria-pressed=true]{background:#304b5f;color:#fff;border-color:#304b5f}
+.interior-heading .interior-camera-switch:focus-visible{outline:2px solid #488ab6;outline-offset:2px}
+@media(max-width:620px){
+ .interior-heading .interior-camera-switch{transform:translateX(88px);min-height:40px}
+}

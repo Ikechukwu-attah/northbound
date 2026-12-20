@@ -11,7 +11,7 @@
       ],
       "radius": 300,
       "buildings": 715,
-      "triangles": 19517,
+      "triangles": 20191,
       "roads": 84,
       "path": "/toronto/east-york.json.gz",
       "sourceDate": "2026-12-09"
@@ -26,7 +26,7 @@
       ],
       "radius": 300,
       "buildings": 326,
-      "triangles": 8313,
+      "triangles": 8500,
       "roads": 55,
       "path": "/toronto/etobicoke.json.gz",
       "sourceDate": "2026-12-09"
@@ -41,10 +41,16 @@
       ],
       "radius": 400,
       "buildings": 76,
-      "triangles": 127977,
+      "triangles": 430039,
       "roads": 179,
       "path": "/toronto/harbourfront.json.gz",
-      "sourceDate": "2026-12-09"
+      "sourceDate": "2026-12-09",
+      "parts": [
+        "/toronto/harbourfront.json.gz.part00",
+        "/toronto/harbourfront.json.gz.part01",
+        "/toronto/harbourfront.json.gz.part02",
+        "/toronto/harbourfront.json.gz.part03"
+      ]
     },
     {
       "id": "north-york",
@@ -56,7 +62,7 @@
       ],
       "radius": 300,
       "buildings": 110,
-      "triangles": 38426,
+      "triangles": 104737,
       "roads": 135,
       "path": "/toronto/north-york.json.gz",
       "sourceDate": "2026-12-09"
@@ -71,10 +77,14 @@
       ],
       "radius": 300,
       "buildings": 330,
-      "triangles": 60394,
+      "triangles": 157147,
       "roads": 192,
       "path": "/toronto/queen-west.json.gz",
-      "sourceDate": "2026-12-09"
+      "sourceDate": "2026-12-09",
+      "parts": [
+        "/toronto/queen-west.json.gz.part00",
+        "/toronto/queen-west.json.gz.part01"
+      ]
     },
     {
       "id": "scarborough",
@@ -86,7 +96,7 @@
       ],
       "radius": 350,
       "buildings": 81,
-      "triangles": 16680,
+      "triangles": 34515,
       "roads": 37,
       "path": "/toronto/scarborough.json.gz",
       "sourceDate": "2026-12-09"
@@ -101,7 +111,7 @@
       ],
       "radius": 300,
       "buildings": 253,
-      "triangles": 9183,
+      "triangles": 9452,
       "roads": 49,
       "path": "/toronto/york.json.gz",
       "sourceDate": "2026-12-09"

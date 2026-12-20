@@ -1,6 +1,6 @@
 """Original modular furniture for Northbound. Run: blender -b -t 4 -P scripts/build-interior-furnishings.py.
 Dimensions are local game units; runtime scales X/Z to the collision footprint."""
-import bpy, math, random
+import bpy, math, random, gzip, collections
 from pathlib import Path
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
@@ -48,5 +48,96 @@ rng=random.Random(29)
 for k in range(15):
     a=k*2.39996;height=.7+rng.random()*.82;rad=.18+rng.random()*.14
     bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,location=(math.cos(a)*rad,math.sin(a)*rad,height));o=bpy.context.object;o.name='Leaf';o.scale=(.12,.055,.27);o.rotation_euler=(.55*math.sin(a),.55*math.cos(a),a);o.data.materials.append(green);o.parent=r
+# Contemporary commercial fit-out: separate models, not a global recolour of homes.
+laminate=mat('Office matte white laminate',(.79,.81,.82),.36)
+lightgrey=mat('Light grey powder coating',(.52,.56,.59),.43,.18)
+charcoal=mat('Charcoal mesh textile',(.045,.052,.059),.94)
+silver=mat('Anodized aluminium',(.54,.58,.61),.3,.66)
+paper=mat('Printer paper',(.93,.94,.95),.88)
+screen=mat('Active display',(.14,.22,.29),.27,.13)
+blue=mat('Blue folder',(.08,.24,.49),.72)
+def cylinder(name,xyz,radius,depth,material,angle=0):
+    x,y,z=xyz;bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=radius,depth=depth,location=(x,-z,y))
+    o=bpy.context.object;o.name=name;o.rotation_euler[1]=angle;o.data.materials.append(material);o.parent=r
+    return o
+def office_top(w,d):
+    for x in (-w/2+.19,w/2-.19):
+        box('T-frame upright',(x,.54,0),(.12,1.08,.16),lightgrey,.018)
+        box('T-frame floor rail',(x,.05,0),(.14,.10,d-.12),lightgrey,.02)
+    box('Cable support beam',(0,.88,-.18),(w-.34,.10,.10),lightgrey,.01)
+    box('White laminate top',(0,1.12,0),(w,.085,d),laminate,.02)
+def monitor(x):
+    box('Monitor stand base',(x,1.19,-.34),(.38,.045,.29),steel,.02)
+    box('Monitor stand',(x,1.43,-.42),(.08,.48,.08),steel,.013)
+    box('Slim display housing',(x,1.68,-.42),(1.02,.58,.065),steel,.025)
+    box('Display panel',(x,1.68,-.381),(.963,.526,.014),screen,.008)
+    box('Application header',(x,1.90,-.369),(.94,.055,.007),lightgrey,.003)
+    box('Code editor sidebar',(x-.405,1.66,-.368),(.12,.40,.007),glass,.003)
+    for n in range(7):
+        w=.26+.045*((n*7)%8)
+        box('Screen line',(x-.29+w/2,1.85-.049*n,-.367),(w,.018,.006),blue if n%3==0 else lightgrey,.003)
+root('office-desk');office_top(2.8,1.25);monitor(-.48);monitor(.55)
+box('White filing pedestal',(-.97,.49,.12),(.55,.94,.68),laminate,.03)
+for j in range(3):
+    y=.21+j*.28;box('Drawer face',(-.97,y,.48),(.51,.255,.035),lightgrey,.014);box('Recessed pull',(-.97,y+.07,.507),(.24,.03,.02),steel,.01)
+box('Keyboard body',(0,1.19,.22),(.85,.045,.28),steel,.014)
+for row in range(5):
+    for col in range(14):box('Keyboard key',(-.37+col*.056,1.22,.115+row*.052),(.047,.022,.043),charcoal,.006)
+box('Mouse',(.62,1.21,.24),(.15,.09,.22),steel,.045)
+box('Notebook',(.98,1.17,-.13),(.29,.04,.39),blue,.008)
+box('Notebook page',(.98,1.195,-.13),(.265,.01,.36),paper,.003)
+cylinder('Paper coffee cup',(1.09,1.29,.37),.085,.23,paper);cylinder('Cup lid',(1.09,1.415,.37),.09,.025,steel)
+root('office-table');office_top(3,1.8)
+box('Power module',(0,1.173,0),(.55,.016,.20),lightgrey,.018)
+for x in (-.15,.12):box('Electrical socket',(x,1.185,0),(.085,.008,.075),steel,.008)
+for x,z in [(-.85,.32),(.72,-.3)]:
+    box('Meeting pad',(x,1.177,z),(.34,.026,.44),paper,.007)
+    box('Pen',(x+.12,1.202,z),(.025,.025,.32),steel,.009)
+root('office-chair')
+cylinder('Gas lift',(0,.40,0),.073,.46,silver)
+for n in range(5):
+    a=n*math.tau/5;leg=box('Five-star base',(math.sin(a)*.17,.12,math.cos(a)*.17),(.10,.10,.36),steel,.021);leg.rotation_euler[2]=-a
+    cylinder('Caster',(math.sin(a)*.35,.085,math.cos(a)*.35),.072,.085,steel,math.pi/2)
+box('Moulded seat',(0,.66,0),(.83,.17,.80),charcoal,.08)
+box('Backrest shell',(0,1.2,-.34),(.80,.90,.16),steel,.08)
+box('Mesh backrest',(0,1.2,-.245),(.70,.78,.045),charcoal,.045)
+for x in (-.38,.38):
+    box('Arm support',(x,.87,0),(.075,.35,.10),steel,.016)
+    box('Arm pad',(x,1.055,.02),(.12,.09,.47),charcoal,.035)
+root('office-wardrobe')
+box('White storage cabinet',(0,1.25,0),(1.07,2.5,1.66),laminate,.035)
+for z in (-.41,.41):
+    box('Light grey cabinet door',(.527,1.27,z),(.04,2.39,.78),lightgrey,.02)
+    box('Brushed metal pull',(.56,1.25,z*.23),(.065,.34,.045),silver,.016)
+root('office-counter')
+box('Reception case',(0,.72,0),(3.25,1.44,1.25),laminate,.045)
+box('Reception work surface',(0,1.19,-.26),(3.10,.08,.74),lightgrey,.018)
+box('Reception transaction top',(0,1.48,.35),(3.28,.07,.45),laminate,.025)
+box('Reception charcoal inset base',(0,.09,0),(3.06,.14,1.10),steel,.02)
+box('Reception front panel',(0,.82,.63),(2.90,.90,.025),lightgrey,.02)
+box('Reception computer',(0,1.57,-.34),(.84,.54,.08),steel,.02)
+box('Reception display',(0,1.57,-.292),(.77,.46,.016),screen,.006)
+root('office-plant')
+cylinder('Light stone planter',(0,.36,0),.34,.70,lightgrey)
+cylinder('Topsoil',(0,.72,0),.31,.025,walnut)
+for k in range(19):
+    a=k*2.39996;height=.86+rng.random()*.85;rad=.13+rng.random()*.20
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,location=(math.cos(a)*rad,math.sin(a)*rad,height))
+    o=bpy.context.object;o.name='Plant leaf';o.scale=(.12,.04,.27);o.rotation_euler=(.58*math.sin(a),.58*math.cos(a),a);o.data.materials.append(green);o.parent=r
+# Batch each root's original geometry by material to keep draw calls bounded.
+for parent in [o for o in bpy.context.scene.objects if o.name.startswith('furn-')]:
+    groups=collections.defaultdict(list)
+    for child in list(parent.children):
+        if child.type=='MESH' and len(child.data.materials)==1:
+            groups[child.data.materials[0].name].append(child)
+    for name,objects in groups.items():
+        if len(objects)<2:continue
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in objects:o.select_set(True)
+        bpy.context.view_layer.objects.active=objects[0]
+        bpy.ops.object.join()
+        bpy.context.object.name=parent.name+' '+name
 out=Path(__file__).resolve().parents[1]/'public/toronto/furnishings.glb'
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_apply=True)
+out.with_suffix('.glb.gz').write_bytes(gzip.compress(out.read_bytes(),compresslevel=9,mtime=0))
+out.unlink()

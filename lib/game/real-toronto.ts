@@ -1,7 +1,7 @@
 /** Accurate Toronto model assets are intentionally separate from the compressed
  * gameplay grid. Never interpret existing save coordinates as local GIS metres. */
 export type GeoPoint=[number,number];
-export type AreaSummary={id:string;name:string;district:string;anchor:GeoPoint;radius:number;buildings:number;triangles:number;roads:number;path:string;sourceDate:string};
+export type AreaSummary={id:string;name:string;district:string;anchor:GeoPoint;radius:number;buildings:number;triangles:number;roads:number;path:string;sourceDate:string;parts?:string[]};
 export type RealRoad={id:string;name:string;code:number;width:number;points:GeoPoint[]};
 export type RealBuilding=[id:number,height:number,sourceHeight:number|null,x:number,z:number,firstTriangle:number,triangleCount:number];
 export type RealArea={
@@ -17,7 +17,7 @@ export function validateManifest(value:unknown):RealManifest {
  const m=value as RealManifest;
  if(!m||m.version!==1||!Array.isArray(m.areas)||!m.areas.length||m.areas.length>30)throw new Error('Invalid Toronto area index');
  const ids=new Set<string>();
- for(const a of m.areas){if(!a||!/^[-a-z]+$/.test(a.id)||ids.has(a.id)||a.path!==`/toronto/${a.id}.json.gz`||!isFinitePoint(a.anchor)||!Number.isFinite(a.radius)||a.radius<50||a.radius>1500||!int(a.buildings)||a.buildings<1||!int(a.triangles)||a.triangles<1||!int(a.roads)||a.roads<1||typeof a.name!=='string'||typeof a.district!=='string')throw new Error('Invalid Toronto area summary');ids.add(a.id);}
+ for(const a of m.areas){if(!a||!/^[-a-z]+$/.test(a.id)||ids.has(a.id)||a.path!==`/toronto/${a.id}.json.gz`||!isFinitePoint(a.anchor)||!Number.isFinite(a.radius)||a.radius<50||a.radius>1500||!int(a.buildings)||a.buildings<1||!int(a.triangles)||a.triangles<1||!int(a.roads)||a.roads<1||typeof a.name!=='string'||typeof a.district!=='string')throw new Error('Invalid Toronto area summary');if(a.parts!==undefined&&(!Array.isArray(a.parts)||a.parts.length<2||a.parts.length>8||a.parts.some((p,i)=>p!==a.path+'.part'+String(i).padStart(2,'0'))))throw new Error('Invalid Toronto mesh chunks');ids.add(a.id);}
  return m;
 }
 export function validateRealArea(value:unknown,summary:AreaSummary):RealArea{
@@ -38,8 +38,9 @@ export function buildingAtTriangle(buildings:RealBuilding[],face:number):RealBui
  return null;
 }
 export async function loadRealArea(summary:AreaSummary,signal?:AbortSignal):Promise<RealArea>{
- const res=await fetch(summary.path,{signal});if(!res.ok)throw new Error('This Toronto area could not be loaded.');
- const bytes=await res.arrayBuffer();const prefix=new Uint8Array(bytes,0,Math.min(2,bytes.byteLength));
+ const buffers=await Promise.all((summary.parts||[summary.path]).map(async path=>{const res=await fetch(path,{signal});if(!res.ok)throw new Error('This Toronto area could not be loaded.');return res.arrayBuffer()}));
+ const total=buffers.reduce((n,b)=>n+b.byteLength,0);if(total>8*1024*1024)throw new Error('Toronto area exceeds the compressed mesh budget.');
+ const bytes=new Uint8Array(total);let offset=0;for(const buffer of buffers){bytes.set(new Uint8Array(buffer),offset);offset+=buffer.byteLength;}const prefix=bytes.subarray(0,2);
  let raw:string;
  // Some hosts may transparently decompress static gzip content.
  if(prefix[0]===0x1f&&prefix[1]===0x8b){
