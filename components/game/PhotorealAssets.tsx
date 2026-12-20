@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 
-export const DETAIL_PARTS={props:1,sofa_02:1,dining_chair_02:2} as const;
-type Asset=keyof typeof DETAIL_PARTS;
+export const DETAIL_PARTS={props:1,sofa_02:1,dining_chair_02:2,accessories:3} as const;
+export type DetailAsset=keyof typeof DETAIL_PARTS;
+type Asset=DetailAsset;
 class DetailLoader extends THREE.Loader<GLTF>{
  load(name:string,onLoad:(gltf:GLTF)=>void,_progress?: (e:ProgressEvent)=>void,onError?:(err:unknown)=>void){
   (async()=>{const count=DETAIL_PARTS[name as Asset];if(!count)throw Error('Unknown detail asset');
@@ -26,9 +27,10 @@ export function SceneEnvironment({outdoor=false,day=1}:{outdoor?:boolean;day?:nu
  const {scene,gl,invalidate}=useThree();
  useEffect(()=>{let disposed=false,source:THREE.DataTexture|undefined,target:THREE.WebGLRenderTarget|undefined;
   const previous=scene.environment,background=scene.background,prevIntensity=scene.environmentIntensity,prevBg=scene.backgroundIntensity;
-  const pmrem=new THREE.PMREMGenerator(gl);
-  new HDRLoader().load('/toronto/detail/sky.hdr',texture=>{if(disposed){texture.dispose();return;}source=texture;source.mapping=THREE.EquirectangularReflectionMapping;target=pmrem.fromEquirectangular(source);scene.environment=target.texture;scene.environmentIntensity=outdoor?.50*day+.12:.48; if(outdoor&&day>.25){scene.background=source;scene.backgroundIntensity=.68*day;}invalidate();},undefined,()=>{});
-  return()=>{disposed=true;scene.environment=previous;scene.background=background;scene.environmentIntensity=prevIntensity;scene.backgroundIntensity=prevBg;source?.dispose();target?.dispose();pmrem.dispose();invalidate();};
+  const webgpu=!!(gl as unknown as {isWebGPURenderer?:boolean}).isWebGPURenderer;
+  const pmrem=webgpu?null:new THREE.PMREMGenerator(gl);
+  new HDRLoader().load('/toronto/detail/sky.hdr',texture=>{if(disposed){texture.dispose();return;}source=texture;source.mapping=THREE.EquirectangularReflectionMapping;if(pmrem){target=pmrem.fromEquirectangular(source);scene.environment=target.texture;}else{scene.environment=source;}scene.environmentIntensity=outdoor?.50*day+.12:.48; if(outdoor&&day>.25){scene.background=source;scene.backgroundIntensity=.68*day;}invalidate();},undefined,()=>{});
+  return()=>{disposed=true;scene.environment=previous;scene.background=background;scene.environmentIntensity=prevIntensity;scene.backgroundIntensity=prevBg;source?.dispose();target?.dispose();pmrem?.dispose();invalidate();};
  },[scene,gl,invalidate,outdoor,day]);return null;
 }
 export function usePbr(name:string,repeat:[number,number],enabled=true){
