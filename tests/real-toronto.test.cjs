@@ -29,3 +29,12 @@ test('Blender furnishing batch contains distinct white office surfaces and uncha
  const mats=name=>{const root=nodes.find(n=>n.name==='furn-'+name);const ids=new Set();const visit=n=>{if(n.mesh!==undefined)for(const p of gltf.meshes[n.mesh].primitives)ids.add(gltf.materials[p.material].name);for(const c of n.children||[])visit(nodes[c])};visit(root);return ids;};
  assert.ok(mats('office-table').has('Office matte white laminate'));assert.ok(mats('office-desk').has('Office matte white laminate'));assert.ok(!mats('office-desk').has('Natural oak'));assert.ok(mats('desk').has('Natural oak'));
 });
+
+test('physical street-name signs occupy sidewalk bands on their own named municipal roads, not building masses',()=>{
+ for(const a of areas){const signs=g.streetSignPositions(a);assert.ok(signs.length>2,a.id+' street signs');assert.ok(signs.length<=90);
+  const boxes=require('../data/toronto/geographic-collision.json')[a.id].boxes;
+  for(const s of signs){const r=a.roads.find(r=>r.id===s.roadId);assert.ok(r&&r.name===s.name);assert.ok(Math.abs(Math.hypot(s.point[0]-s.centre[0],s.point[1]-s.centre[1])-(r.width/2+1))<.001);
+   assert.ok(!boxes.some(b=>s.point[0]>b[0]&&s.point[0]<b[2]&&s.point[1]>b[1]&&s.point[1]<b[3]),a.id+' '+s.name);
+  }
+ }
+});

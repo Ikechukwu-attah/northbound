@@ -61,6 +61,31 @@ export function namedRoadLabels(roads:RealRoad[],max=11){
  }
  return [...lengths.values()].sort((a,b)=>a.code-b.code||b.length-a.length).slice(0,max);
 }
+export type StreetSign={name:string;point:GeoPoint;centre:GeoPoint;yaw:number;width:number;roadId:string};
+/** Place physical nameplates in the estimated sidewalk band. Never project
+ * names through buildings, inside a building footprint, or into cross traffic.
+ * The name and road centreline are official; pole locations are inferred. */
+export function streetSignPositions(area:RealArea,max=90):StreetSign[]{
+ const bounds=area.buildings.map(b=>{let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(let k=b[5]*3;k<(b[5]+b[6])*3;k++){const v=area.indices[k]*3,x=area.vertices[v]*area.unit,z=area.vertices[v+2]*area.unit;x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z)}return [x0,z0,x1,z1]});
+ const segs=area.roads.filter(r=>r.code>=201200&&r.code<=201500&&r.name).flatMap(r=>r.points.slice(1).map((b,i)=>({r,a:r.points[i],b})));
+ const dist=(p:GeoPoint,a:GeoPoint,b:GeoPoint)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)};
+ const available:StreetSign[]=[];
+ for(const s of segs){const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],len=Math.hypot(dx,dz);if(len<8)continue;
+  // Aim near each junction, and at intervals on longer segments.
+  const alongs=[Math.min(7,len*.3),len-Math.min(7,len*.3),...Array.from({length:Math.max(0,Math.floor(len/42)-1)},(_,i)=>(i+1)*42)];
+  for(const along of alongs)for(const side of [-1,1]){
+   const centre:GeoPoint=[s.a[0]+dx*along/len,s.a[1]+dz*along/len],width=Math.max(1.2,Math.min(2.35,s.r.name.length*.105+.35)),off=s.r.width/2+1.0;
+   const point:GeoPoint=[centre[0]+side*dz/len*off,centre[1]-side*dx/len*off];
+   const margin=.7+width/2;if(Math.max(Math.abs(point[0]),Math.abs(point[1]))>area.radius-2||bounds.some(b=>point[0]>b[0]-margin&&point[0]<b[2]+margin&&point[1]>b[1]-margin&&point[1]<b[3]+margin)||segs.some(t=>t!==s&&dist(point,t.a,t.b)<t.r.width/2+.4))continue;
+   available.push({name:s.r.name,point,centre,yaw:-Math.atan2(dz,dx),width,roadId:s.r.id});break;
+  }
+ }
+ const selected:StreetSign[]=[];const add=(s:StreetSign)=>{if(selected.length<max&&selected.every(t=>Math.hypot(t.point[0]-s.point[0],t.point[1]-s.point[1])>10))selected.push(s)};
+ available.sort((a,b)=>Math.hypot(...a.point)-Math.hypot(...b.point));
+ for(const name of new Set(available.map(s=>s.name))){const s=available.find(s=>s.name===name);if(s)add(s)}
+ for(const s of available)if(selected.every(t=>t.name!==s.name||Math.hypot(t.point[0]-s.point[0],t.point[1]-s.point[1])>32))add(s);
+ return selected;
+}
 export function streetCamera(roads:RealRoad[],radius:number,prefer?:RegExp){
  // Choose an actual named road segment nearest the area's centre. Use the
  // centreline for this camera preview, not the gameplay walking coordinates.

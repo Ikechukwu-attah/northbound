@@ -49,7 +49,7 @@ export function applyCommand(original:GameState,c:Command,now=Date.now(),roll=Ma
  const s=migrateState(original);let message='';const spot=placeById(s.location);
  const geographicResult=geographicCommand(s,c,now);if(geographicResult!==null){if(!['geo_walk','geo_arrive','geo_cancel','geo_move'].includes(c.type))log(s,geographicResult);return {state:s,message:geographicResult,notifications:[geographicResult]};}
  const transitResult=transitInteriorCommand(s,c,now);if(transitResult!==null){if(!['transit_walk','transit_tick'].includes(c.type))log(s,transitResult);return {state:s,message:transitResult,notifications:[transitResult]};}
- const interiorResult=interiorCommand(s,c,now);if(interiorResult!==null){if(!['interior_walk','interior_cancel'].includes(c.type))log(s,interiorResult);return {state:s,message:interiorResult,notifications:[interiorResult]};}
+ const interiorResult=interiorCommand(s,c,now);if(interiorResult!==null){if(!['interior_walk','interior_cancel','interior_move'].includes(c.type))log(s,interiorResult);return {state:s,message:interiorResult,notifications:[interiorResult]};}
  if(s.journey&&!['arrive','cancel'].includes(c.type))throw new Error('Finish your journey before taking another action.');
  requireNeeds(s,c);
  const seated=s.life.restSeat;

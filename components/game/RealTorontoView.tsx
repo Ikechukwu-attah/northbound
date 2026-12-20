@@ -1,5 +1,4 @@
 'use client';
-import Html from './ProjectedHtml';
 import {useThree,type ThreeEvent} from '@react-three/fiber';
 import {useFixedStreetCamera} from './FixedStreetCamera';
 import {useCallback,useEffect,useMemo,useRef,useState,Component,type ReactNode} from 'react';
@@ -16,7 +15,7 @@ import GeographicWalker,{type GeographicPlay} from './GeographicWalker';
 import type {GameState,Command} from '@/lib/game/engine';
 import {availableGeographicEntries,accessibleDoor,geographicArea,geoAtNode,geoWalkMetres} from '@/lib/game/geographic-navigation';
 import {createTorontoMaterials,facadeStyle} from './toronto-materials';
-import {buildingAtTriangle,loadRealArea,namedRoadLabels,streetCamera,validateManifest,type AreaSummary,type RealArea,type RealBuilding,type RealManifest} from '@/lib/game/real-toronto';
+import {buildingAtTriangle,loadRealArea,streetSignPositions,streetCamera,validateManifest,type AreaSummary,type RealArea,type RealBuilding,type RealManifest} from '@/lib/game/real-toronto';
 
 function BuildingMeshes({area,onBuilding,quality}:{area:RealArea;onBuilding:(b:RealBuilding)=>void;quality:boolean}){
  const {invalidate}=useThree();const materials=useMemo(()=>quality?createTorontoMaterials(invalidate):null,[quality,invalidate]);
@@ -100,6 +99,15 @@ function StreetLamps({area}:{area:RealArea}){
  if(!positions.length)return null;
  return <><instancedMesh ref={poles} args={[undefined,undefined,positions.length]}><cylinderGeometry args={[.065,.13,8,10]}/><meshStandardMaterial color="#656d73" roughness={.5} metalness={.4}/></instancedMesh><instancedMesh ref={arms} args={[undefined,undefined,positions.length]}><boxGeometry args={[1.1,.10,.10]}/><meshStandardMaterial color="#656d73" roughness={.5} metalness={.4}/></instancedMesh><instancedMesh ref={heads} args={[undefined,undefined,positions.length]}><boxGeometry args={[.38,.12,.25]}/><meshStandardMaterial color="#9da6a8" emissive="#a5adb1" emissiveIntensity={.12} roughness={.48}/></instancedMesh></>
 }
+function StreetNameplate({name,width}:{name:string;width:number}){
+ const map=useMemo(()=>{const c=document.createElement('canvas');c.width=1024;c.height=200;const g=c.getContext('2d')!;g.fillStyle='#185184';g.fillRect(0,0,1024,200);g.strokeStyle='#e1eaf1';g.lineWidth=15;g.strokeRect(12,12,1000,176);g.fillStyle='#fff';g.font='bold 112px Arial, sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillText(name,512,104,970);const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture},[name]);
+ useEffect(()=>()=>map.dispose(),[map]);
+ return <><mesh position={[0,2.72,0]}><boxGeometry args={[width,.36,.065]}/><meshStandardMaterial color="#185184" metalness={.18} roughness={.43}/></mesh>{[-1,1].map(side=><mesh key={side} position={[0,2.72,side*.035]} rotation={[0,side===1?0:Math.PI,0]}><planeGeometry args={[width-.03,.34]}/><meshBasicMaterial map={map} toneMapped={false}/></mesh>)}</>;
+}
+function StreetNameSigns({area}:{area:RealArea}){
+ const signs=useMemo(()=>streetSignPositions(area),[area]);
+ return <group>{signs.map(s=><group key={s.roadId+':'+s.point.join(',')} position={[s.point[0],.08,s.point[1]]} rotation={[0,s.yaw,0]}><mesh position={[0,1.35,0]}><cylinderGeometry args={[.035,.048,2.7,10]}/><meshStandardMaterial color="#777f83" metalness={.52} roughness={.45}/></mesh><StreetNameplate name={s.name} width={s.width}/></group>)}</group>;
+}
 function UrbanGround({area,quality}:{area:RealArea;quality:boolean}){
  const size=Math.max(9000,area.radius*8),texture=usePbr('concrete_pavement_02',[size/4.6,size/4.6],quality);
  return <mesh rotation={[-Math.PI/2,0,0]} position={[0,0,0]} receiveShadow><planeGeometry args={[size,size]}/><meshStandardMaterial {...texture} color={quality?'#b9b9b0':area.id==='harbourfront'?'#9c9e96':'#a0a99a'} normalScale={new THREE.Vector2(.20,.20)} roughness={.99}/></mesh>;
@@ -111,7 +119,6 @@ function RealScene({area,labels,quality,onBuilding,play,welcome=false,reset=0}:{
   if(play)return;camera.position.set(...street.position);controls.target.set(...street.target);
   camera.updateProjectionMatrix();controls.reset();invalidate();
  },[area,camera,street,!!play,controls,invalidate,reset]);
- const names=useMemo(()=>namedRoadLabels(area.roads),[area]);
  const light=play?daylightAt(play.game.minutes).light:1;
  const rawFocus=play?(play.game.geo!.point||play.nav.nodes[play.game.geo!.node]):[street.position[0],street.position[2]];const focus=play?rawFocus.map(n=>Math.round(n/6)*6):rawFocus;const sun=useRef<THREE.DirectionalLight>(null);useEffect(()=>{if(!sun.current)return;sun.current.target.position.set(focus[0],0,focus[1]);sun.current.target.updateMatrixWorld();},[focus[0],focus[1]]);
  return <><color attach="background" args={['#c9dbe4']}/><fog attach="fog" args={['#c9dbe4',area.radius*.65,area.radius*1.25]}/>
@@ -119,7 +126,7 @@ function RealScene({area,labels,quality,onBuilding,play,welcome=false,reset=0}:{
  <directionalLight ref={sun} position={[focus[0]-40,70,focus[1]+35]} color="#fff0db" intensity={quality?2.25*light+.10:2.7} castShadow={quality} shadow-mapSize={[2048,2048]} shadow-camera-left={-60} shadow-camera-right={60} shadow-camera-top={60} shadow-camera-bottom={-60} shadow-camera-far={220} shadow-normalBias={.035} shadow-bias={-.0003}/>
  <UrbanGround area={area} quality={quality}/>
  <RoadSurface area={area} quality={quality}/><MappedStreetRails area={area}/><TorontoStreetDetails area={area} focus={focus as [number,number]} quality={quality}/>{quality&&<StreetLamps area={area}/>}<BuildingMeshes area={area} quality={quality} onBuilding={onBuilding}/>
- {labels&&names.map(r=><Html key={r.name} position={[r.point[0],3,r.point[1]]} center zIndexRange={[2,1]}><div className="real-toronto-road-label">{r.name}</div></Html>)}
+ {labels&&<StreetNameSigns area={area}/>}
  {play&&<GeographicWalker play={play} controls={controls} area={area} reset={reset}/>}
  </>;
 }

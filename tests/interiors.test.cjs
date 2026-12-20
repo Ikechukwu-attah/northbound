@@ -43,3 +43,24 @@ test('expanded office fit-out safely relocates an old save blocked by added desk
  let s=fresh();s.job='developer';s.position=w.entrance(w.placeById('reference'));s.location='reference';s=act(s,'enter_office','reference');
  s.interior.position=[-4,-.1];const before=s.cash;const migrated=e.migrateState(s);assert.deepEqual(migrated.interior.position,i.interiorLayout(migrated.interior).door);assert.equal(migrated.cash,before);
 });
+
+test('redesigned homes have separate kitchen and living doors and free walking with persisted metre positions',()=>{
+ const camera=require(dest+'/interior-camera.js');
+ for(const tier of ['room','basement','apartment','two-bedroom']){
+  const layout=i.homeLayout(tier);
+  assert.ok(layout.doors.some(d=>d.id==='kitchen-door'));assert.ok(layout.doors.some(d=>d.id==='living-door'));assert.ok(layout.doors.some(d=>d.id==='room-door'));
+  assert.ok(layout.objects.some(o=>o.kind==='fridge'));assert.ok(layout.objects.some(o=>o.kind==='media'));
+  const p=layout.door,boom=camera.interiorCameraDistance(layout,p,0,3.35);
+  assert.ok(boom>0&&boom<3.35);assert.ok(p[1]+boom<layout.depth/2);
+  let s=act(fresh(tier),'enter_home');const q=[p[0],p[1]-.5];s=act(s,'interior_move',undefined,{point:q});assert.deepEqual(s.interior.position,q);assert.deepEqual(e.migrateState(JSON.parse(JSON.stringify(s))).interior.position,q);
+  assert.throws(()=>act(s,'interior_move',undefined,{point:[0,999]}),/blocks/);
+  const wall=layout.walls.find(w=>!w.side&&w.width<.2);assert.ok(wall);assert.throws(()=>act(s,'interior_move',undefined,{point:[wall.x,wall.z]}),/blocks/);
+ }
+});
+test('all named cafes have new service and seating furniture and connected valid routes during opening hours',()=>{
+ const cafes=['queen','willowdale','eycafe','scafe','mimico','kensington-cafe','queen-west-cafe','harbourfront-cafe','weston-cafe'];
+ for(const place of cafes){const layout=i.cafeLayout(place);assert.ok(layout.objects.some(o=>o.id==='coffee-prep'));assert.ok(layout.objects.some(o=>o.id==='display-fridge'));
+  const state={kind:'cafe',place,tier:'room',position:layout.door,queue:2},nav=i.interiorNavigation(state,540);
+  for(const target of [layout.door,...layout.objects.filter(o=>o.use).map(o=>o.use)]){const path=i.interiorPath(layout.door,target,nav);assert.deepEqual(path.at(-1),target);}
+ }
+});
