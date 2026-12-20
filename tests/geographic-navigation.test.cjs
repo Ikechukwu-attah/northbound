@@ -7,7 +7,8 @@ const initial=place=>{const s=e.newGame({name:'Toronto test',path:'local'});s.po
 const finish=s=>act(s,'geo_arrive',undefined,s.geo.walk.startedAt+s.geo.walk.seconds*1000+1);
 test('geographic routes are connected, short edges without crossing municipal building bounds; doors have source IDs',()=>{
  const manifest=require('../public/toronto/manifest.json');
- assert.equal(g.geographicAreas.length,8);
+ assert.equal(g.geographicAreas.length,10);
+ assert.deepEqual(g.geographicAreas.map(a=>a.id).sort(),manifest.areas.map(a=>a.id).sort());
  for(const a of g.geographicAreas){
   const m=manifest.areas.find(m=>m.id===a.id),mesh=JSON.parse(zlib.gunzipSync(Buffer.concat((m.parts||[m.path]).map(p=>fs.readFileSync(path.join(__dirname,'../public',p))))));
   const boxes=mesh.buildings.map(b=>{let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(let i=b[5]*3;i<(b[5]+b[6])*3;i++){const v=mesh.indices[i]*3,x=mesh.vertices[v]*mesh.unit,z=mesh.vertices[v+2]*mesh.unit;minX=Math.min(x,minX);maxX=Math.max(x,maxX);minZ=Math.min(z,minZ);maxZ=Math.max(z,maxZ);}return {minX,maxX,minZ,maxZ,id:b[0]};});
@@ -20,3 +21,28 @@ test('walking consumes time, arrival cannot be accelerated, and saved geographic
 test('geographic navigation prevents remote actions and forged coordinates, cancellation does not teleport',()=>{const s=act(initial('home'),'geo_enter','home');for(const type of ['fast','transit','visit','enter_office','bank','enter_home','work','geo_enter'])assert.throws(()=>act(s,type,'reference'));for(const point of [[NaN,1],[999999,999999],['2','4']])assert.throws(()=>e.applyCommand(s,{type:'geo_walk',point},1000));const walk=act(s,'geo_walk','kensington'),end=walk.geo.walk.path.at(-1),cancel=act(walk,'geo_cancel',undefined,walk.geo.walk.startedAt+walk.geo.walk.seconds*250);assert.notEqual(cancel.geo.node,end);assert.ok(walk.geo.walk.path.includes(cancel.geo.node));assert.equal(cancel.geo.walk,undefined);const invalid=e.migrateState({...s,geo:{...s.geo,node:99999}});assert.equal(invalid.geo,undefined);assert.equal(invalid.cash,s.cash);});
 test('Bloor–Yonge office and bank are distinct buildings; employment access is enforced',()=>{const s=initial('reference');assert.throws(()=>act(s,'geo_enter','reference'));s.job='developer';const street=act(s,'geo_enter','reference');const a=g.geographicArea(street.geo.area);assert.notEqual(a.doors.find(d=>d.place==='bank').building,a.doors.find(d=>d.place==='reference').building);const office=act(street,'geo_building','reference');assert.equal(office.interior.kind,'office');const out=act(office,'exit_home');const bank=finish(act(out,'geo_walk','bank'));assert.equal(act(bank,'geo_building','bank').interior.kind,'bank');});
 test('four textured Blender character variants have skinned meshes, compact chunks, and walk and idle clips',()=>{const manifest=require('../data/toronto/characters.json');assert.equal(Object.keys(manifest).length,4);for(const parts of Object.values(manifest)){const buffers=parts.map(f=>fs.readFileSync(path.join(__dirname,'../public',f)));assert.ok(buffers.every(b=>b.length<=750*1024));const glb=zlib.gunzipSync(Buffer.concat(buffers));assert.equal(glb.toString('ascii',0,4),'glTF');const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)).toString());assert.ok(model.skins.length);assert.ok(model.images.length>=5);assert.deepEqual(model.animations.map(a=>a.name).sort(),['Idle','Walk']);assert.ok(model.meshes.length>=5);}});
+
+test('every mapped neighbourhood has a playable public interior, connected walking, and a same-door round trip',()=>{
+ const interior=require(dest+'/interiors.js');
+ for(const a of g.geographicAreas){
+  const d=a.doors.find(d=>d.kind==='cafe'||d.kind==='bank');assert.ok(d,a.id+' lacks public venue');
+  let s=initial(d.place),start=act(s,'geo_enter',d.place);
+  assert.equal(start.geo.area,a.id);assert.ok(d.building!==null);
+  const next=a.edges.find(edge=>edge.includes(d.node)).find(n=>n!==d.node);
+  let walk=e.applyCommand(start,{type:'geo_walk',point:a.nodes[next]},1000,.5).state;
+  assert.ok(walk.geo.walk.minutes>=1);s=finish(walk);
+  assert.equal(s.geo.node,next);s=finish(act(s,'geo_walk',d.place));
+  const inside=act(s,'geo_building',d.place);assert.equal(inside.interior.kind,d.kind);
+  assert.equal(inside.geo.node,d.node);assert.equal(inside.interior.place,d.place);
+  const l=interior.interiorLayout(inside.interior);
+  const object=d.kind==='cafe'?'counter':'ticket';const o=l.objects.find(o=>o.id===object);
+  assert.ok(interior.interiorPath(l.door,o.use,interior.interiorNavigation(inside.interior,inside.minutes)).length>1);
+  const moved=e.applyCommand(inside,{type:'interior_use',id:object,mode:'coffee'},1000,.5).state;
+  assert.ok(moved.interior.movement);
+  let used=act(moved,'interior_arrive',undefined,1000+moved.interior.movement.seconds*1000+1);
+  assert.ok(d.kind==='cafe'?used.interior.order?.item==='coffee':used.interior.ticket?.called);
+  let exitMove=act(used,'exit_home');if(exitMove.interior?.movement)exitMove=act(exitMove,'interior_arrive',undefined,1000+exitMove.interior.movement.seconds*1000+1);
+  assert.equal(exitMove.interior,undefined);assert.equal(exitMove.geo.node,d.node);
+  assert.equal(act(exitMove,'geo_leave',d.place).geo,undefined);
+ }
+});

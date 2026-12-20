@@ -13,7 +13,20 @@ destinations={'queen-cafe':[('queen','cafe','Queen Street café')],'kensington':
 'bloor-yonge':[('reference','office','Developer workplace'),('bank','bank','Credit union')],
 'north-york':[('nycentre','office','Cleaning workplace'),('nylibrary','gateway','North York library')],
 'east-york':[('eycafe','cafe','Danforth café')],'scarborough':[('scafe','cafe','Scarborough café'),('stc','gateway','Scarborough Town Centre')],
-'harbourfront':[('cn','gateway','CN Tower area')], 'etobicoke':[('mimico','gateway','Mimico')], 'york':[('weston','gateway','Weston')]}
+'harbourfront':[], 'etobicoke':[('mimico','cafe','Mimico Bakery')], 'york':[('weston','gateway','Weston')], 'queen-west':[]}
+# New fictional businesses are anchored to the sampled neighbourhood, never to a
+# claimed real tenant. Keep original destination order to preserve saved graph indices.
+for cafe in json.loads((root/'data/toronto/neighbourhood-cafes.json').read_text()):
+    anchors[cafe['id']]={'c':cafe['anchor']}
+    destinations[cafe['area']].append((cafe['id'],'cafe',cafe['name']))
+# Willowdale Cafe is already an existing game destination. Its mapped branch is
+# simulated at North York Centre; retain the original geographic travel anchor.
+anchors['willowdale']={'c':next(a['anchor'] for a in manifest['areas'] if a['id']=='north-york')}
+destinations['north-york'].append(('willowdale','cafe','Willowdale Café'))
+# A place can be a fictional tenant near the neighbourhood centre; select a
+# collision-checked building in the bounded sample, even if the nearest block
+# does not have a connected sidewalk in the inventory.
+flexible={'harbourfront-cafe','queen-west-cafe','weston-cafe','kensington-cafe','mimico','willowdale'}
 ds=ogr.Open(sys.argv[1]);layer=ds.GetLayer();inventory={}
 for f in layer:
     if f['GEO_ID'] is not None:
@@ -94,7 +107,7 @@ def build(a):
         for b in bounds:
             if b[4] in used or kind=='home' and b[5]>15:continue
             bx,bz=(b[0]+b[2])/2,(b[1]+b[3])/2
-            if dist((bx,bz),anchor)>125:continue
+            if dist((bx,bz),anchor)>(a['radius']*1.42 if place in flexible else 125):continue
             for i in range(base_count):
                 p=points[i]
                 if dist(p,(bx,bz))>max(b[2]-b[0],b[3]-b[1])+25:continue

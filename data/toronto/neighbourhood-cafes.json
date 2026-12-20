@@ -1,0 +1,6 @@
+[
+ {"id":"kensington-cafe","name":"Kensington Laneway Café","district":"toronto","x":-36,"z":-12,"anchor":[-79.40226,43.65521],"area":"kensington","accent":"#356b62"},
+ {"id":"queen-west-cafe","name":"Queen West Studio Café","district":"toronto","x":-84,"z":-12,"anchor":[-79.40246,43.64739],"area":"queen-west","accent":"#684d45"},
+ {"id":"harbourfront-cafe","name":"Waterfront Coffee House","district":"toronto","x":36,"z":-12,"anchor":[-79.38775,43.6427],"area":"harbourfront","accent":"#3e6177"},
+ {"id":"weston-cafe","name":"Weston Village Café","district":"york","x":-108,"z":-132,"anchor":[-79.51276,43.70005],"area":"york","accent":"#806044"}
+]

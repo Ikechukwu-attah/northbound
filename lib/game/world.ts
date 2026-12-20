@@ -1,4 +1,5 @@
 import {COMMUNITY_PLACES} from './district-content';
+import neighbourhoodCafes from '../../data/toronto/neighbourhood-cafes.json';
 import {isWalkable} from './navigation';
 import {homeEntrance,onHomeApproach} from './building-entrances';
 import {DISTRICTS,type DistrictId,type Spot} from './data';
@@ -27,6 +28,7 @@ function inPolygon([x,z]:Point,points:Point[]){let inside=false;for(let i=0,j=po
 export function districtAt(p:Point):DistrictId{return [...DISTRICT_REGIONS].reverse().find(r=>inPolygon(p,r.polygon))?.id||'toronto';}
 
 const services:WorldSpot[]=[
+ ...neighbourhoodCafes.map(c=>({id:c.id,name:c.name,kind:'cafe' as const,district:c.district as DistrictId,x:c.x,z:c.z,color:'#d4af81',description:'Fictional playable café in a mapped Toronto neighbourhood. Order food, sit down or take a break.',activity:'Coffee & a sandwich'})),
  ...[{id:'room',name:'18 Palmerston Lane',x:-84,z:-36},{id:'basement',name:'42 Oakwood Lane',x:-108,z:-156},{id:'apartment',name:'26 Willowdale Lane',x:36,z:-348},{id:'two-bedroom',name:'64 Danforth Lane',x:84,z:-84},{id:'roommates',name:'12 Junction Lane',x:-84,z:-108}].map(h=>({id:'listing-'+h.id,name:h.name,district:districtAt([h.x,h.z]),kind:'home' as const,x:h.x,z:h.z,color:'#bda184',description:'Fictional housing listing. View the home at this address before applying.',activity:'Housing & home'})),
  {id:'airport',name:'Pearson Airport · Mississauga',district:'etobicoke',kind:'service',x:-228,z:-204,color:'#b4bfbd',description:'Toronto Pearson is in Mississauga, outside Toronto. Work authorization is assumed for this game path.',activity:'Arrival information'},
  {id:'servicecanada',name:'Service Canada',district:'north-york',kind:'service',x:12,z:-276,color:'#bcc1b1',description:'Visit on a weekday to arrange your simulated SIN.',activity:'Documents & services'},
