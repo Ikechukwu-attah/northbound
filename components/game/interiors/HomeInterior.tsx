@@ -1,6 +1,6 @@
 'use client';
 import Html from '../ProjectedHtml';
-import {Canvas,useFrame,useThree,type ThreeEvent} from '@react-three/fiber';
+import {useFrame,useThree,type ThreeEvent} from '@react-three/fiber';
 import {OrbitControls,PerspectiveCamera} from '@react-three/drei';
 import {useRef,useEffect,useMemo,useState,Component,type ReactNode} from 'react';
 import * as THREE from 'three';
@@ -14,9 +14,11 @@ import type {Peer} from '@/lib/game/multiplayer';
 import {distance,placeById,type Point} from '@/lib/game/world';
 import Human from '../Human';
 import RealisticHuman from '../RealisticHuman';
+import {BrowserCanvas} from '../BrowserRenderer';
 import {SceneEnvironment} from '../PhotorealAssets';
 import PlayerName from '../PlayerName';
 import HomeKit from './HomeKit';
+import {WindowCity} from './WindowCity';
 import ObjectHint from './ObjectHint';
 import {cafeStatus} from '@/lib/game/interiors';
 type Props={game:GameState;peers:Peer[];serverTime?:number;send:(c:Command)=>Promise<boolean>;busy:boolean;movementEnabled:boolean;reset:number;quality:boolean;eyeLevel?:boolean;onBank?:()=>void};
@@ -39,6 +41,7 @@ function Occupants({i,minutes,quality}:{i:InteriorState;minutes:number;quality:b
 function Room({game,peers,serverTime,send,busy,movementEnabled,reset,onBank,quality,eyeLevel=false}:Props){
  const i=game.interior!,l=interiorLayout(i),cafe=i.kind==='cafe',{camera,size,gl}=useThree(),controls=useRef<any>(null),keys=useRef(new Set<Direction>()),last=useRef(0);
  const look=useRef({yaw:0,pitch:-.13,drag:null as null|{id:number;x:number;y:number}});
+ const [windowReady,setWindowReady]=useState(false);
  const [dismissed,setDismissed]=useState<string|null>(null),[selected,setSelected]=useState<string|null>(null),[hovered,setHovered]=useState<string|null>(null),[position,setPosition]=useState<Point>(i.position),[poseActive,setPoseActive]=useState(false),[job,setJob]=useState(ROLES[0].id);
  const offset=useMemo(()=>serverTime?serverTime-Date.now():0,[serverTime]);
  useEffect(()=>{if(eyeLevel){look.current.yaw=0;look.current.pitch=-.13;const p=interiorPosition(i);camera.position.set(p[0],1.65,p[1]);camera.rotation.set(-.13,0,0,'YXZ');return;}camera.position.set(18,22,22);if(camera instanceof THREE.OrthographicCamera){camera.zoom=Math.min(size.width/(l.width*1.7),size.height/(l.depth*1.9));camera.updateProjectionMatrix();}if(controls.current){controls.current.target.set(0,0,0);controls.current.update()}},[camera,reset,size.width,size.height,l.width,l.depth,eyeLevel]);
@@ -56,7 +59,7 @@ function Room({game,peers,serverTime,send,busy,movementEnabled,reset,onBank,qual
  const visibleId=privacy?null:(selected||(hovered!==dismissed?hovered:null)||(nearest!==dismissed?nearest:null)),o=l.objects.find(o=>o.id===visibleId),at=!!o?.use&&distance(i.position,o.use)<.65&&!i.movement;
  const occupied=l.objects.find(o=>o.id===(i.seat||poseActive&&i.pose?.object));const popupPlayer:Point=occupied&&['bed','sofa','chair'].includes(occupied.kind)?[occupied.x,occupied.z]:position;
  const light=daylightAt(game.minutes).light,zoom=Math.min(size.width/(l.width*1.9),size.height/(l.depth*1.6));
- return <><PerspectiveCamera makeDefault={eyeLevel} position={[0,1.65,4]} fov={70} near={.06} far={100}/><color attach="background" args={[i.kind==='office'?'#dce5ec':'#dce3d2']}/>{quality&&<SceneEnvironment/>}<ambientLight intensity={quality?.23:i.kind==='office'?.65:.45+light*.30}/><hemisphereLight args={['#edf5ff','#9a8d7b',quality?.6:1.2]}/>{quality&&eyeLevel&&<><pointLight position={[0,3.0,2]} intensity={10} distance={10} color="#fff0db" decay={2}/><pointLight position={[-4,3.0,-4]} intensity={14} distance={12} color="#f4f4ff" decay={2}/><pointLight position={[4,3.0,-4]} intensity={12} distance={12} color="#fff2e0" decay={2}/></>}<directionalLight position={[-8,15,5]} intensity={quality?(i.kind==='office'?1.6:1.75):i.kind==='office'?1.35:1.9} castShadow={quality} shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-normalBias={.02}/><HomeKit immersive={eyeLevel} quality={quality} layout={l} player={position} privacy={privacy} onObject={select} onHover={setHovered} onFloor={floor}/>
+ return <><PerspectiveCamera makeDefault={eyeLevel} position={[0,1.65,4]} fov={70} near={.06} far={250}/><color attach="background" args={[i.kind==='office'?'#dce5ec':'#dce3d2']}/>{quality&&<SceneEnvironment/>}<ambientLight intensity={quality?.23:i.kind==='office'?.65:.45+light*.30}/><hemisphereLight args={['#edf5ff','#9a8d7b',quality?.6:1.2]}/>{quality&&eyeLevel&&<><pointLight position={[0,3.0,2]} intensity={14} distance={10} color="#fff0db" decay={2}/><pointLight position={[-4,3.0,-4]} intensity={14} distance={12} color="#f4f4ff" decay={2}/><pointLight position={[4,3.0,-4]} intensity={12} distance={12} color="#fff2e0" decay={2}/></>}<directionalLight position={[-8,15,5]} intensity={quality?(i.kind==='office'?1.35:1.5):i.kind==='office'?1.35:1.9} castShadow={quality} shadow-mapSize={[2048,2048]} shadow-camera-left={-16} shadow-camera-right={16} shadow-camera-top={16} shadow-camera-bottom={-16} shadow-normalBias={.02}/>{quality&&eyeLevel&&game.geo&&<WindowCity game={game} layout={l} onReady={setWindowReady}/>}<HomeKit openWindows={!!game.geo&&windowReady} immersive={eyeLevel} quality={quality} layout={l} player={position} privacy={privacy} onObject={select} onHover={setHovered} onFloor={floor}/>
  <Resident realistic={quality} hidden={eyeLevel} appearance={game.life.appearance} name={game.name} interior={i} minutes={game.minutes}/>{peers.filter(p=>p.interior).slice(0,size.width<=620?6:12).map(p=><Resident key={p.id} appearance={p.appearance} name={p.name} code={p.id} interior={p.interior!} minutes={p.minutes} offset={offset}/>)}
  {(cafe||i.kind==='office'||i.kind==='bank'||i.tier==='room')&&<Occupants quality={quality} i={i} minutes={game.minutes}/>}
  {cafe&&<group position={[-3,2.5,-7.85]}><mesh><boxGeometry args={[6,1.5,.12]}/><meshStandardMaterial color="#24483d"/></mesh><Html transform position={[0,0,.08]} distanceFactor={5}><div className="cafe-menu-board"><strong>{placeById(i.place)?.name}</strong><span>COUNTER MENU · 7 AM – 8 PM</span>{CAFE_MENU.map(m=><div key={m.id}>{m.name}<b>${(m.price/100).toFixed(2)}</b></div>)}</div></Html></group>}
@@ -75,5 +78,5 @@ function Room({game,peers,serverTime,send,busy,movementEnabled,reset,onBank,qual
  </div></ObjectHint>}
  {!eyeLevel&&<OrbitControls ref={controls} makeDefault enablePan={false} enableDamping minZoom={Math.max(7,zoom*.65)} maxZoom={Math.max(65,zoom*4)} minPolarAngle={.9} maxPolarAngle={.9}/>}</>;
 }
-class Boundary extends Component<{children:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div className="webgl-error">This interior needs WebGL. You can still exit using the controls below.</div>:this.props.children}}
-export default function HomeInterior(props:Props){return <Boundary><Canvas shadows={props.quality} orthographic dpr={[1,props.quality?1.5:1]} camera={{position:[18,22,22],zoom:28,near:.1,far:100}} gl={{antialias:true,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping,toneMappingExposure:1.18}}><Room {...props}/></Canvas></Boundary>}
+class Boundary extends Component<{children:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div className="webgl-error">This interior needs WebGPU or WebGL 2. You can still exit using the controls below.</div>:this.props.children}}
+export default function HomeInterior(props:Props){return <Boundary><BrowserCanvas shadows={props.quality} orthographic dpr={[1,props.quality?1.5:1]} camera={{position:[18,22,22],zoom:28,near:.1,far:100}} quality={props.quality} exposure={1.18}><Room {...props}/></BrowserCanvas></Boundary>}

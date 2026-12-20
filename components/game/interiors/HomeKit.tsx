@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,Suspense,Component,type ReactNo
 import {useFrame,useLoader,type ThreeEvent} from '@react-three/fiber';
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
-import {DetailFallback,useDetail,usePbr} from '../PhotorealAssets';
+import {DetailFallback,useDetail,usePbr,type DetailAsset} from '../PhotorealAssets';
 import type {HomeLayout,Furniture,Wall,Door} from '@/lib/game/interiors';
 type Part={p:[number,number,number];s:[number,number,number];color:string;object?:string};
 /** Original modular low-poly furnishings. Shared box geometry + per-instance colour. */
@@ -22,21 +22,27 @@ function pieces(o:Furniture,accent:string,office=false):Part[]{const out:Part[]=
  return out;
 }
 function InstancedParts({parts,onObject,onHover}:{parts:Part[];onObject?:(id:string)=>void;onHover?:(id:string|null)=>void}){const ref=useRef<THREE.InstancedMesh>(null);useLayoutEffect(()=>{const mesh=ref.current;if(!mesh)return;const dummy=new THREE.Object3D(),color=new THREE.Color();parts.forEach((p,i)=>{dummy.position.set(...p.p);dummy.scale.set(...p.s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,color.set(p.color))});mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();},[parts]);const click=(e:ThreeEvent<MouseEvent>)=>{if(!onObject)return;e.stopPropagation();const id=parts[e.instanceId??-1]?.object;if(id&&e.delta<5)onObject?.(id)};return <instancedMesh castShadow receiveShadow ref={ref} args={[undefined,undefined,parts.length]} onClick={click} onPointerMove={e=>{if(onHover){const id=parts[e.instanceId??-1]?.object;onHover(id||null);}}} onPointerOut={()=>onHover?.(null)}><boxGeometry/><meshStandardMaterial roughness={.92}/></instancedMesh>}
-function CutawayWall({wall,color,office,immersive}:{wall:Wall;color:string;office:boolean;immersive:boolean}){
+function CutawayWall({wall,color,office,immersive,openWindows=false}:{wall:Wall;color:string;office:boolean;immersive:boolean;openWindows?:boolean}){
  const ref=useRef<THREE.Group>(null);
  const plaster=usePbr('painted_plaster_wall',[Math.max(1,Math.max(wall.width,wall.depth)/3),1],immersive);
  useFrame(({camera})=>{if(!ref.current)return;const side=wall.side,normal=side==='north'?[0,-1]:side==='south'?[0,1]:side==='east'?[1,0]:side==='west'?[-1,0]:wall.width>wall.depth?[0,1]:[1,0];ref.current.visible=immersive||normal[0]*camera.position.x+normal[1]*camera.position.z<0;});
- const horizontal=wall.width>wall.depth,windowed=office&&(wall.side==='north'||wall.side==='west'),span=horizontal?wall.width:wall.depth,normalZ=wall.side==='north'?1:wall.side==='south'?-1:0,normalX=wall.side==='west'?1:wall.side==='east'?-1:0;
- const count=windowed?Math.max(1,Math.floor((span-(wall.side==='north'?5:1))/3.2)):0;
- return <group ref={ref}><mesh castShadow receiveShadow position={[wall.x,1.6,wall.z]}><boxGeometry args={[wall.width,3.2,wall.depth]}/><meshStandardMaterial color={color} {...plaster} normalScale={new THREE.Vector2(.18,.18)} roughness={.88}/></mesh>
+ const horizontal=wall.width>wall.depth,span=horizontal?wall.width:wall.depth,thickness=horizontal?wall.depth:wall.width;
+ const officeWindow=office&&(wall.side==='north'||wall.side==='west'),homeWindow=!office&&!!wall.side&&horizontal&&span>3;
+ const windows=officeWindow?Array.from({length:Math.max(1,Math.floor((span-(wall.side==='north'?5:1))/3.2))},(_,n)=>({x:-span/2+1.7+n*3.2,w:3.03,h:2.3,y:1.82})):homeWindow?[{x:0,w:2.48,h:1.4,y:2}]:[];
+ const openings=openWindows&&immersive&&windows.length>0;
+ const strips:{x:number;y:number;w:number;h:number}[]=[];
+ if(openings){let last=-span/2;for(const win of windows){const a=Math.max(-span/2,win.x-win.w/2),b=Math.min(span/2,win.x+win.w/2);if(a>last)strips.push({x:(a+last)/2,y:1.6,w:a-last,h:3.2});const bottom=win.y-win.h/2,top=win.y+win.h/2;strips.push({x:(a+b)/2,y:bottom/2,w:b-a,h:bottom},{x:(a+b)/2,y:(top+3.2)/2,w:b-a,h:3.2-top});last=b;}if(last<span/2)strips.push({x:(last+span/2)/2,y:1.6,w:span/2-last,h:3.2});}
+ else strips.push({x:0,y:1.6,w:span,h:3.2});
+ const normalZ=wall.side==='north'?1:wall.side==='south'?-1:0,normalX=wall.side==='west'?1:wall.side==='east'?-1:0;
+ const frame=office?'#626d73':'#ece9e1';
+ return <group ref={ref}>{strips.filter(s=>s.h>.01&&s.w>.01).map((s,i)=><mesh key={i} castShadow receiveShadow position={[wall.x+(horizontal?s.x:0),s.y,wall.z+(horizontal?0:s.x)]}><boxGeometry args={[horizontal?s.w:thickness,s.h,horizontal?thickness:s.w]}/><meshStandardMaterial color={color} {...plaster} normalScale={new THREE.Vector2(.18,.18)} roughness={.88}/></mesh>)}
  <mesh position={[wall.x,.09,wall.z]}><boxGeometry args={[wall.width+.03,.16,wall.depth+.03]}/><meshStandardMaterial color={office?'#c5c8c9':'#f7eedb'} roughness={.65}/></mesh>
- {windowed&&Array.from({length:count},(_,n)=>{const offset=-span/2+1.7+n*3.2;return <group key={n} position={[wall.x+normalX*.12+(horizontal?offset:0),1.82,wall.z+normalZ*.12+(horizontal?0:offset)]} rotation={[0,horizontal?0:Math.PI/2,0]}>
- <mesh><boxGeometry args={[3.03,2.3,.07]}/><meshStandardMaterial color="#48545e" metalness={.35} roughness={.42}/></mesh>
- <mesh position={[0,0,.052]}><boxGeometry args={[2.88,2.15,.03]}/><meshStandardMaterial color="#9bacbe" emissive="#a7bfd0" emissiveIntensity={.18} metalness={.45} roughness={.14}/></mesh>
- {[-.48,.48].map(x=><mesh key={x} position={[x,0,.079]}><boxGeometry args={[.05,2.15,.055]}/><meshStandardMaterial color="#7c8790" metalness={.44} roughness={.43}/></mesh>)}
- <mesh position={[0,-1.12,.10]}><boxGeometry args={[3.05,.07,.30]}/><meshStandardMaterial color="#e5e8e8" roughness={.4}/></mesh></group>})}
- {!office&&wall.side&&horizontal&&wall.width>3&&<group position={[wall.x,2,wall.z+normalZ*.13]} rotation={[0,normalZ<0?Math.PI:0,0]}><mesh><boxGeometry args={[2.48,1.4,.10]}/><meshStandardMaterial color="#f1f0ec" roughness={.66}/></mesh><mesh position={[0,0,.057]}><boxGeometry args={[2.31,1.22,.02]}/><meshStandardMaterial color="#b7cbd6" metalness={.36} emissive="#b6cfdf" emissiveIntensity={.22} roughness={.17}/></mesh><mesh position={[0,0,.075]}><boxGeometry args={[.055,1.26,.035]}/><meshStandardMaterial color="#f3f2ef"/></mesh><mesh position={[0,-.69,.127]}><boxGeometry args={[2.56,.075,.23]}/><meshStandardMaterial color="#eeeeeb" roughness={.6}/></mesh></group>}
- {immersive&&!office&&wall.side==='north'&&horizontal&&span>8&&[-1,1].map(sign=><group key={sign} position={[wall.x+sign*span*.27,2.0,wall.z+.14]}><mesh><boxGeometry args={[.85,.66,.055]}/><meshStandardMaterial color="#6e6252" roughness={.67}/></mesh><mesh position={[0,0,.035]}><boxGeometry args={[.75,.56,.012]}/><meshStandardMaterial color={sign>0?"#afbac0":"#b8a692"} roughness={.92}/></mesh><mesh position={[0,-.13,.044]}><boxGeometry args={[.69,.18,.006]}/><meshStandardMaterial color="#465f58" roughness={.92}/></mesh></group>)}
+ {windows.map((w,i)=><group key={i} position={[wall.x+normalX*.12+(horizontal?w.x:0),w.y,wall.z+normalZ*.12+(horizontal?0:w.x)]} rotation={[0,horizontal?(normalZ<0?Math.PI:0):(normalX>0?Math.PI/2:-Math.PI/2),0]}>
+  {!openings&&<mesh><boxGeometry args={[w.w,w.h,.07]}/><meshStandardMaterial color={frame} metalness={office?.35:.03} roughness={.42}/></mesh>}
+  {[[-w.w/2+.04,0,.08,w.h],[w.w/2-.04,0,.08,w.h],[0,-w.h/2+.04,w.w,.08],[0,w.h/2-.04,w.w,.08],[0,0,.055,w.h]].map(([x,y,width,height],j)=><mesh key={j} position={[x,y,.035]} castShadow><boxGeometry args={[width,height,.09]}/><meshStandardMaterial color={frame} metalness={office?.45:.05} roughness={.37}/></mesh>)}
+  <mesh position={[0,0,.01]}><planeGeometry args={[w.w-.16,w.h-.16]}/><meshStandardMaterial color="#b8d4e6" transparent={openings} opacity={openings?.16:1} depthWrite={!openings} side={THREE.DoubleSide} metalness={openings?.1:.35} roughness={.19} emissive="#97b4c7" emissiveIntensity={openings?.02:.14}/></mesh>
+  <mesh position={[0,-w.h/2-.03,.12]}><boxGeometry args={[w.w+.08,.065,.25]}/><meshStandardMaterial color="#e5e8e8" roughness={.4}/></mesh>
+ </group>)}
  </group>
 }
 function RoomDoor({door:d,player,occupied,onSelect,onHover}:{door:Door;player:[number,number];occupied:boolean;onSelect:(id:string)=>void;onHover:(id:string|null)=>void}){
@@ -65,20 +71,20 @@ class FurnitureLoader extends GLTFLoader{
   }catch(error){onError?.(error)}},onProgress,onError);
  }
 }
-function NewFurnishing({o,asset,name,size,onObject,onHover}:{o:Furniture;asset:'props'|'sofa_02'|'dining_chair_02';name:string;size:[number,number];onObject:(id:string)=>void;onHover:(id:string|null)=>void}){
+function NewFurnishing({o,asset,name,size,onObject,onHover}:{o:Furniture;asset:DetailAsset;name:string;size:[number,number];onObject:(id:string)=>void;onHover:(id:string|null)=>void}){
  const source=useDetail(asset).getObjectByName(name);
  const clone=useMemo(()=>{if(!source)return null;const model=source.clone(true);model.traverse(n=>{if(n instanceof THREE.Mesh){n.castShadow=true;n.receiveShadow=true}});return model},[source]);
  if(!clone)return null;
  return <group dispose={null} position={[o.x,0,o.z]} scale={[o.width/size[0],1,o.depth/size[1]]} rotation={[0,o.rotation||0,0]} onClick={e=>{e.stopPropagation();if(o.use&&e.delta<5)onObject(o.id)}} onPointerOver={()=>onHover(o.use?o.id:null)} onPointerOut={()=>onHover(null)}><primitive object={clone}/></group>;
 }
-const NEW_HOME:Partial<Record<Furniture['kind'],{asset:'props'|'sofa_02'|'dining_chair_02';name:string;size:[number,number]}>>={
- stove:{asset:'props',name:'detail-stove',size:[1.5,1.4]},sink:{asset:'props',name:'detail-sink',size:[1.5,1.4]},table:{asset:'props',name:'detail-table',size:[2.3,1.6]},sofa:{asset:'sofa_02',name:'detail-sofa',size:[3,1.35]},chair:{asset:'dining_chair_02',name:'detail-chair',size:[.9,.9]}
+const NEW_HOME:Partial<Record<Furniture['kind'],{asset:DetailAsset;name:string;size:[number,number]}>>={
+ stove:{asset:'props',name:'detail-stove',size:[1.5,1.4]},sink:{asset:'props',name:'detail-sink',size:[1.5,1.4]},table:{asset:'props',name:'detail-table',size:[2.3,1.6]},sofa:{asset:'sofa_02',name:'detail-sofa',size:[3,1.35]},chair:{asset:'dining_chair_02',name:'detail-chair',size:[.9,.9]},plant:{asset:'accessories',name:'accessory-plant',size:[.65,.65]}
 };
 function DetailedFurnishings({layout,onObject,onHover}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void}){
  const {scene}=useLoader(FurnitureLoader,'/toronto/furnishings.glb.gz');
  const office=layout.tier==='office';
  const models=layout.objects.map(o=>({o,source:MODEL_SIZES[o.kind]?(office?scene.getObjectByName('furn-office-'+o.kind):undefined)||scene.getObjectByName('furn-'+o.kind):undefined}));
- return <>{models.map(({o,source})=>{const base=source?<Furnishing o={o} source={source} onObject={onObject} onHover={onHover}/>:<InstancedParts parts={pieces(o,layout.palette.accent,office)} onObject={onObject} onHover={onHover}/>;const detail=!office?NEW_HOME[o.kind]:o.kind==='sofa'?NEW_HOME.sofa:undefined;return <DetailFallback key={o.id} fallback={base}>{detail?<NewFurnishing {...detail} o={o} onObject={onObject} onHover={onHover}/>:base}</DetailFallback>})}</>
+ return <>{models.map(({o,source})=>{const base=source?<Furnishing o={o} source={source} onObject={onObject} onHover={onHover}/>:<InstancedParts parts={pieces(o,layout.palette.accent,office)} onObject={onObject} onHover={onHover}/>;const detail=!office?NEW_HOME[o.kind]:o.kind==='sofa'?NEW_HOME.sofa:o.kind==='plant'?NEW_HOME.plant:undefined;return <DetailFallback key={o.id} fallback={base}>{detail?<NewFurnishing {...detail} o={o} onObject={onObject} onHover={onHover}/>:base}</DetailFallback>})}</>
 
 }
 class FurnitureBoundary extends Component<{children:ReactNode;fallback:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?this.props.fallback:this.props.children}}
@@ -105,19 +111,25 @@ function OfficeCeiling({layout:l}:{layout:HomeLayout}){
  return <group><mesh position={[0,3.22,0]} rotation={[Math.PI/2,0,0]}><planeGeometry args={[l.width,l.depth]}/><meshStandardMaterial map={grid} side={THREE.DoubleSide} roughness={.94}/></mesh>
  {[-6,0,6].flatMap(x=>[-4,0,4].map(z=><group key={x+':'+z} position={[x,3.17,z]}><mesh><boxGeometry args={[2.2,.09,.40]}/><meshStandardMaterial color="#c2c7cc" roughness={.65}/></mesh><mesh position={[0,-.054,0]}><boxGeometry args={[2.08,.035,.33]}/><meshStandardMaterial color="#f5f9ff" emissive="#eaf3ff" emissiveIntensity={.65}/></mesh></group>))}</group>
 }
+function Accessory({name,position,rotation=0}:{name:string;position:[number,number,number];rotation?:number}){
+ const source=useDetail('accessories').getObjectByName(name);
+ const model=useMemo(()=>{const group=source?.clone(true);group?.traverse(n=>{if(n instanceof THREE.Mesh){n.castShadow=true;n.receiveShadow=true;}});return group},[source]);
+ return model?<group position={position} rotation={[0,rotation,0]} dispose={null}><primitive object={model}/></group>:null;
+}
+function DesktopAccessories({layout:l}:{layout:HomeLayout}){return <DetailFallback>{l.objects.filter(o=>o.kind==='desk').map(o=><Accessory key={o.id} name="accessory-desk-lamp" position={[o.x-o.width*.34,1.19,o.z+o.depth*.17]} rotation={Math.PI/4}/>)}</DetailFallback>}
 function ResidentialCeiling({layout:l}:{layout:HomeLayout}){
  const xCount=Math.max(1,Math.ceil(l.width/5)),zCount=Math.max(1,Math.ceil(l.depth/5));
  return <group><mesh position={[0,3.27,0]}><boxGeometry args={[l.width,.14,l.depth]}/><meshStandardMaterial color="#f0efeb" roughness={.9}/></mesh>
- {Array.from({length:xCount*zCount},(_,i)=>{const x=((i%xCount+.5)/xCount-.5)*l.width,z=((Math.floor(i/xCount)+.5)/zCount-.5)*l.depth;return <group key={i} position={[x,3.17,z]}><mesh><cylinderGeometry args={[.18,.18,.07,20]}/><meshStandardMaterial color="#e8e6e0" roughness={.6}/></mesh><mesh position={[0,-.043,0]}><cylinderGeometry args={[.139,.139,.025,20]}/><meshStandardMaterial color="#fff7e0" emissive="#fff2d4" emissiveIntensity={.7}/></mesh></group>})}</group>;
+ {Array.from({length:xCount*zCount},(_,i)=>{const x=((i%xCount+.5)/xCount-.5)*l.width,z=((Math.floor(i/xCount)+.5)/zCount-.5)*l.depth;return <group key={i} position={[x,3.17,z]}><DetailFallback fallback={<mesh><cylinderGeometry args={[.18,.18,.07,20]}/><meshStandardMaterial color="#e8e6e0" roughness={.6}/></mesh>}><Accessory name="accessory-ceiling-lamp" position={[0,-.16,0]}/></DetailFallback><mesh position={[0,-.17,0]}><cylinderGeometry args={[.10,.10,.025,20]}/><meshStandardMaterial color="#fff7e0" emissive="#fff2d4" emissiveIntensity={.7}/></mesh></group>})}</group>;
 }
 function ContactGround({layout}:{layout:HomeLayout}){
  const tex=useMemo(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d')!;const a=g.createRadialGradient(64,64,17,64,64,64);a.addColorStop(0,'rgba(20,18,14,.35)');a.addColorStop(.5,'rgba(20,18,14,.22)');a.addColorStop(1,'rgba(20,18,14,0)');g.fillStyle=a;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)},[]);useEffect(()=>()=>tex.dispose(),[tex]);
  return <group>{layout.objects.map(o=><mesh key={o.id} position={[o.x,.013,o.z]} rotation={[-Math.PI/2,0,0]} raycast={()=>{}}><planeGeometry args={[o.width*1.08,o.depth*1.08]}/><meshBasicMaterial map={tex} transparent depthWrite={false}/></mesh>)}</group>
 }
-export default function HomeKit({layout:l,onObject,onHover,onFloor,player,privacy=false,quality=false,immersive=false}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void;onFloor:(e:ThreeEvent<MouseEvent>)=>void;player:[number,number];privacy?:boolean;quality?:boolean;immersive?:boolean}){
+export default function HomeKit({layout:l,onObject,onHover,onFloor,player,privacy=false,quality=false,immersive=false,openWindows=false}:{layout:HomeLayout;onObject:(id:string)=>void;onHover:(id:string|null)=>void;onFloor:(e:ThreeEvent<MouseEvent>)=>void;player:[number,number];privacy?:boolean;quality?:boolean;immersive?:boolean;openWindows?:boolean}){
  const furniture=useMemo(()=>l.objects.flatMap(o=>pieces(o,l.palette.accent,l.tier==='office')),[l]);const tiles=useMemo(()=>{const p:Part[]=[];for(let x=-l.width/2+.5;x<l.width/2;x++)for(let z=-l.depth/2+.5;z<l.depth/2;z++)p.push({p:[x,-.08,z],s:[.98,.16,.98],color:x>l.width/2-4.4&&z<-l.depth/2+4?'#d0dad2':(l.tier==='office'?(Math.round(x+z)%3?'#858b92':'#90949b'):(Math.round(x+z)%3?'#c3a27e':l.palette.floor))});return p},[l]);
  const fallback=<InstancedParts parts={furniture} onObject={onObject} onHover={onHover}/>;
- return <>{quality&&<ContactGround layout={l}/>} {quality?<SurfaceFloor layout={l} onFloor={onFloor}/>:<group onClick={onFloor}><InstancedParts parts={tiles}/></group>}{quality?<FurnitureBoundary fallback={fallback}><Suspense fallback={fallback}><DetailedFurnishings layout={l} onObject={onObject} onHover={onHover}/></Suspense></FurnitureBoundary>:fallback}{l.walls.map((wall,i)=><CutawayWall key={i} wall={wall} color={l.palette.wall} office={l.tier==='office'} immersive={immersive}/>)}{l.doors.map(d=><RoomDoor key={d.id} door={d} player={player} occupied={!!d.privacy&&privacy} onSelect={onObject} onHover={onHover}/>)}
+ return <>{quality&&<ContactGround layout={l}/>} {quality?<SurfaceFloor layout={l} onFloor={onFloor}/>:<group onClick={onFloor}><InstancedParts parts={tiles}/></group>}{quality?<FurnitureBoundary fallback={fallback}><Suspense fallback={fallback}><DetailedFurnishings layout={l} onObject={onObject} onHover={onHover}/></Suspense></FurnitureBoundary>:fallback}{quality&&<DesktopAccessories layout={l}/>} {l.walls.map((wall,i)=><CutawayWall key={i} wall={wall} color={l.palette.wall} office={l.tier==='office'} immersive={immersive} openWindows={openWindows}/>)}{l.doors.map(d=><RoomDoor key={d.id} door={d} player={player} occupied={!!d.privacy&&privacy} onSelect={onObject} onHover={onHover}/>)}
  {immersive&&(l.tier==='office'?<OfficeCeiling layout={l}/>:<ResidentialCeiling layout={l}/>)}
  {privacy&&<group position={[l.bathroom.x,0,l.bathroom.z]}>{[-1,1].map(sign=><group key={sign}><mesh position={[sign*l.bathroom.width/2,1.6,0]}><boxGeometry args={[.16,3.2,l.bathroom.depth]}/><meshStandardMaterial color={l.palette.wall}/></mesh>{sign===-1?<mesh position={[0,1.6,-l.bathroom.depth/2]}><boxGeometry args={[l.bathroom.width,3.2,.16]}/><meshStandardMaterial color={l.palette.wall}/></mesh>:<>{[[-1.4,1.6],[1.7,1]].map(([x,w])=><mesh key={x} position={[x,1.6,l.bathroom.depth/2]}><boxGeometry args={[w,3.2,.16]}/><meshStandardMaterial color={l.palette.wall}/></mesh>)}</>}</group>)}<mesh position={[0,3.22,0]}><boxGeometry args={[l.bathroom.width,.12,l.bathroom.depth]}/><meshStandardMaterial color="#d5e1d5"/></mesh></group>}
  </>;
