@@ -92,3 +92,64 @@ test('all rendered sign, lamp and traffic-signal posts are solid without obstruc
  }
  assert.ok(count>1000);
 });
+
+test('new mapped arrivals stop outside a real facade, then require a separate entrance command',()=>{
+ let s=e.newGame({name:'Entrance test',path:'local',mode:'street-arrival'});
+ assert.ok(s.geo);assert.equal(s.interior,undefined);
+ assert.ok(g.geographicArea(s.geo.area).doors.find(d=>d.place===s.location).facade);
+ s=act(s,'geo_leave',s.location);
+ s.position=w.entrance(w.placeById('queen'));s.location='queen';
+ s=e.applyCommand(s,{type:'walk',id:'home',mode:'street-arrival'},1000,.5).state;
+ s=act(s,'arrive',undefined,s.journey.startedAt+s.journey.seconds*1000+1);
+ assert.equal(s.interior,undefined);assert.equal(s.geo.area,'kensington');
+ const a=g.geographicArea(s.geo.area),d=a.doors.find(d=>d.place==='home');assert.equal(s.geo.node,d.node);assert.ok(d.facade);
+ s=act(s,'geo_building','home');assert.equal(s.interior.kind,'home');
+ // Old save inside at the original node migrates to the new door, not the map.
+ s.geo.node=d.legacyNode;const migrated=e.migrateState(s);assert.equal(migrated.geo.node,d.node);
+});
+test('all facade approaches are close to the actual recorded wall and all housing types have a mapped entrance',()=>{
+ for(const a of g.geographicAreas)for(const d of a.doors.filter(d=>d.kind!=='gateway')){
+  assert.ok(d.facade,a.id+' '+d.place);const p=a.nodes[d.node],wall=d.facade.wall;
+  assert.ok(roam.streetDistance(p,wall)>=1.5&&roam.streetDistance(p,wall)<=3.12);
+  const dx=p[0]-wall[0],dz=p[1]-wall[1];assert.ok(dx*Math.sin(d.facade.yaw)+dz*Math.cos(d.facade.yaw)>1.5);
+  assert.ok(a.edges.some(edge=>edge.includes(d.node)));
+ }
+ for(const place of ['home','listing-room','listing-basement','listing-apartment','listing-two-bedroom','listing-roommates'])assert.ok(g.mappedBuilding(place),place);
+});
+test('pedestrians populate each neighbourhood and stay on connected collision-checked sidewalks',()=>{
+ const {pedestrianRoutes,pedestrianPose}=require(dest+'/mapped-pedestrians.js');
+ for(const a of g.geographicAreas){
+  const focus=a.nodes[a.doors.find(d=>d.facade).node],routes=pedestrianRoutes(a,focus,540);
+  assert.ok(routes.length>=5,a.id+' '+routes.length+' visible walking routes');
+  for(const r of routes){assert.ok(r.length>=11&&r.speed>0);for(let i=1;i<r.points.length;i++)assert.ok(roam.freeStreetSegment(a.id,r.points[i-1],r.points[i]));
+   for(let s=0;s<r.length;s+=2)assert.ok(roam.validFreeStreetPoint(a.id,pedestrianPose(r,s,1).point));
+  }
+ }
+});
+
+test('Explore guides a mapped player to the local doorway and then connects cross-area journeys',()=>{
+ let s=act(initial('queen'),'geo_enter','queen');
+ const a=g.geographicArea(s.geo.area),queen=a.doors.find(d=>d.place==='queen');
+ // Move away from the doorway before selecting the remote destination.
+ s.geo.node=a.edges.find(edge=>edge.includes(queen.node)).find(n=>n!==queen.node);
+ s=e.applyCommand(s,{type:'geo_travel',id:'home',mode:'street-arrival'},1000,.5).state;
+ assert.ok(s.geo.walk);assert.ok(s.geo.departure);assert.equal(s.journey,null);
+ s=e.migrateState(JSON.parse(JSON.stringify(s)));assert.ok(s.geo.departure);
+ s=finish(s);assert.equal(s.geo,undefined);assert.ok(s.journey.streetArrival);
+ s=act(s,'arrive',undefined,s.journey.startedAt+s.journey.seconds*1000+1);
+ assert.equal(s.geo.area,'kensington');assert.equal(s.interior,undefined);
+});
+test('Explore can reach a bus stop from a mapped area, supports cancellation, and boards a bus-only route',()=>{
+ let s=act(initial('queen'),'geo_enter','queen'),a=g.geographicArea(s.geo.area);
+ const gate=a.doors.find(d=>d.place==='queen');
+ s.geo.node=a.edges.find(edge=>edge.includes(gate.node)).find(n=>n!==gate.node);
+ const command={type:'geo_travel',id:'stop:kennedy',mode:'walk-stop'};
+ let travelling=e.applyCommand(s,command,1000,.5).state;
+ assert.ok(travelling.geo.departure);
+ let cancelled=act(travelling,'geo_cancel',undefined,1001);assert.equal(cancelled.geo.departure,undefined);
+ travelling=finish(travelling);assert.equal(travelling.journey.boardingStop,'kennedy');
+ travelling=act(travelling,'arrive',undefined,travelling.journey.startedAt+travelling.journey.seconds*1000+1);
+ travelling=e.applyCommand(travelling,{type:'transit',origin:'kennedy',id:'stc',mode:'playable-bus'},999999,.5).state;
+ assert.equal(travelling.transit.mode,'bus');
+ assert.equal(travelling.transit.paid,false);
+});

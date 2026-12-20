@@ -68,5 +68,20 @@ test('all named cafes have new service and seating furniture and connected valid
 test('living room sofa detail uses the corrected asset facing while fallback layout and interaction face the TV',()=>{
  const kit=fs.readFileSync(path.resolve(__dirname,'../components/game/interiors/HomeKit.tsx'),'utf8');
  assert.match(kit,/name==='detail-sofa'\?Math\.PI:0/);
- assert.match(kit,/box\(0,1\.05,\.5,o\.width,\.8,\.25,accent\)/);
+ assert.match(kit,/box\(0,\.72,o\.depth\/2-\.11,o\.width,\.70,\.22,accent\)/);
+});
+
+test('sitting on home sofa is persistent, costs nothing, faces the television and stands safely',()=>{
+ let s=fresh('two-bedroom');s.position=w.entrance(w.placeById(l.homePlace(s)));s=act(s,'enter_home');
+ const layout=i.interiorLayout(s.interior),sofa=layout.objects.find(o=>o.id==='sofa'),tv=layout.objects.find(o=>o.id==='television');const before=s.cash;
+ s=done(act(s,'interior_use','sofa',{mode:'sit'}));assert.equal(s.interior.seat,'sofa');assert.equal(s.cash,before);
+ const pose=i.furnitureSeat(sofa);assert.ok(Math.cos(pose.yaw)*(tv.z-sofa.z)>0);
+ assert.equal(e.migrateState(JSON.parse(JSON.stringify(s))).interior.seat,'sofa');
+ s=act(s,'interior_stand');assert.equal(s.interior.seat,undefined);assert.deepEqual(s.interior.position,sofa.use);assert.ok(i.insideWalkable(s.interior.position,layout));
+});
+test('dining chair has a reachable persistent sit interaction',()=>{
+ let s=fresh('room');s.position=w.entrance(w.placeById(l.homePlace(s)));s=act(s,'enter_home');
+ s=done(act(s,'interior_use','dining-chair',{mode:'sit'}));assert.equal(s.interior.seat,'dining-chair');
+ const layout=i.interiorLayout(s.interior);const target=s.interior.position;assert.ok(i.insideWalkable(target,layout));
+ s=act(s,'interior_stand');assert.equal(s.interior.seat,undefined);
 });

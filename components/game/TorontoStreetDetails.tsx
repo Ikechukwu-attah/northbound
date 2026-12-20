@@ -1,9 +1,10 @@
 'use client';
-import {useMemo,useEffect,useRef,type RefObject} from 'react';
+import {useMemo,useEffect,useRef,useState,type RefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {RealArea,GeoPoint} from '@/lib/game/real-toronto';
 import {mappedTraffic,movingTrafficPose,signalStops,startTraffic,stepTraffic,trafficProgressPose,type TrafficVehicle,type MovingPose} from '@/lib/game/mapped-traffic';
+import MappedPedestrians from './MappedPedestrians';
 import {geographicArea} from '@/lib/game/geographic-navigation';
 import trees from '@/data/toronto/trees.json';
 import {DetailFallback,DetailInstances,useDetail} from './PhotorealAssets';
@@ -33,29 +34,31 @@ function MovingVehicleBatch({template,indices,poses}:{template:Template;indices:
  });
  return <instancedMesh ref={mesh} args={[template.geometry,template.material,indices.length]} frustumCulled={false} castShadow receiveShadow dispose={null}/>;
 }
-function MovingVehicles({fleet,poses}:{fleet:TrafficVehicle[];poses:Poses}){
- const scene=useDetail('vehicles');
+function MovingVehicles({fleet,poses,focus}:{fleet:TrafficVehicle[];poses:Poses;focus:GeoPoint}){
+ const scene=useDetail('vehicles');const cx=Math.round(focus[0]/55)*55,cz=Math.round(focus[1]/55)*55;
  const batches=useMemo(()=>{
   scene.updateMatrixWorld(true);
   return ['car-white','car-slate','car-red-suv','ttc-bus','ttc-streetcar'].flatMap(model=>{
-   const indices=fleet.flatMap((v,i)=>v.model===model?[i]:[]);if(!indices.length)return [];
+   const indices=fleet.flatMap((v,i)=>v.model===model&&v.path.points.slice(1).some((b,j)=>segmentDistance([cx,cz],v.path.points[j],b)<165)?[i]:[]);if(!indices.length)return [];
    const src=scene.getObjectByName(model),templates:Template[]=[];
    src?.traverse(o=>{if(o instanceof THREE.Mesh)templates.push({geometry:o.geometry,material:o.material,matrix:o.matrixWorld.clone()})});
    return templates.map((template,i)=>({key:model+'-'+i,template,indices}));
   })
- },[scene,fleet]);
+ },[scene,fleet,cx,cz]);
  return <group dispose={null}>{batches.map(({key,template,indices})=><MovingVehicleBatch key={key} template={template} indices={indices} poses={poses}/>)}</group>
 }
-function Traffic({area}:{area:RealArea}){
+function Traffic({area,focus}:{area:RealArea;focus:GeoPoint}){
  const fleet=useMemo(()=>mappedTraffic(area),[area]);
  const elapsed=useRef(0),poses=useRef<MovingPose[]>(fleet.map(v=>movingTrafficPose(v,0)));
  const stops=useMemo(()=>fleet.map(v=>signalStops(area.id,v)),[fleet,area.id]);const drive=useRef(fleet.map(startTraffic));
  useEffect(()=>{elapsed.current=0;drive.current=fleet.map(startTraffic);poses.current=fleet.map(v=>movingTrafficPose(v,0))},[fleet]);
  useFrame((_,delta)=>{elapsed.current+=Math.min(.1,Math.max(0,delta));const dt=Math.min(.1,Math.max(0,delta));if(dt>0){drive.current=stepTraffic(fleet,drive.current,stops,_.clock.elapsedTime,dt);poses.current=fleet.map((v,i)=>trafficProgressPose(v,drive.current[i].progress))}},-1);
- return <><MovingVehicles fleet={fleet} poses={poses}/>{fleet.map((v,i)=>v.kind==='streetcar'?<StreetcarHeadsign key={v.id} route={v.route} poses={poses} index={i}/>:null)}</>
+ return <><MovingVehicles fleet={fleet} poses={poses} focus={focus}/>{fleet.map((v,i)=>v.kind==='streetcar'?<StreetcarHeadsign key={v.id} route={v.route} poses={poses} index={i}/>:null)}</>
 }
-export default function TorontoStreetDetails({area,focus,quality=true}:{area:RealArea;focus:GeoPoint;quality?:boolean}){
- return <>{quality&&<DetailFallback><Plants area={area} focus={focus}/></DetailFallback>}<DetailFallback><Traffic key={area.id} area={area}/></DetailFallback></>
+export default function TorontoStreetDetails({area,focus,quality=true,minutes=540}:{area:RealArea;focus:GeoPoint;quality?:boolean;minutes?:number}){
+ const [viewFocus,setViewFocus]=useState<GeoPoint>(focus);const current=useRef<GeoPoint>(focus);
+ useFrame(({camera})=>{const [x,z]=current.current;if(Math.hypot(camera.position.x-x,camera.position.z-z)>22){current.current=[camera.position.x,camera.position.z];setViewFocus(current.current);}});
+ return <>{quality&&<DetailFallback><Plants area={area} focus={viewFocus}/></DetailFallback>}<DetailFallback><Traffic key={area.id} area={area} focus={viewFocus}/></DetailFallback><MappedPedestrians area={area.id} focus={viewFocus} minutes={minutes} quality={quality}/></>
 }
 function StreetcarHeadsign({route,poses,index}:{route?:string;poses:Poses;index:number}){
  const group=useRef<THREE.Group>(null);

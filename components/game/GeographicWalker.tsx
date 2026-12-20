@@ -7,20 +7,18 @@ import {useThree,useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {FixedStreetControl} from './FixedStreetCamera';
 import RealisticHuman from './RealisticHuman';
+import FacadeDoor from './FacadeDoor';
 import type {GameState,Command} from '@/lib/game/engine';
 import type {RealArea} from '@/lib/game/real-toronto';
-import {accessibleDoor,geographicPosition,geoAtNode,type GeographicArea} from '@/lib/game/geographic-navigation';
+import {accessibleDoor,geographicPosition,geographicProgress,geoAtNode,type GeographicArea} from '@/lib/game/geographic-navigation';
 import {FREE_MOVE_LIMIT,FREE_WALK_SPEED,freeStreetSegment,slideStreetStep,streetDistance,validFreeStreetPoint} from '@/lib/game/geographic-roam';
 import type {Point} from '@/lib/game/world';
-export type GeographicPlay={game:GameState;nav:GeographicArea;send:(c:Command)=>Promise<boolean>;busy:boolean;movementEnabled:boolean;touchKeys:RefObject<Set<string>>};
+export type GeographicPlay={game:GameState;nav:GeographicArea;send:(c:Command)=>Promise<boolean>;busy:boolean;movementEnabled:boolean;touchKeys:RefObject<Set<string>>;opening?:string|null};
 const directions:Record<string,[number,number]>={w:[0,1],a:[-1,0],s:[0,-1],d:[1,0],arrowup:[0,1],arrowleft:[-1,0],arrowdown:[0,-1],arrowright:[1,0]};
 const samePoint=(a:Point,b:Point)=>streetDistance(a,b)<.005;
 
 export default function GeographicWalker({play,controls,area,reset=0}:{play:GeographicPlay;controls:FixedStreetControl;area:RealArea;reset?:number}){
  const {nav,game,send,busy,movementEnabled,touchKeys}=play,g=game.geo!;const avatar=useRef<THREE.Group>(null),last=useRef<THREE.Vector3|null>(null),yaw=useRef(0),{camera,invalidate,gl}=useThree();
- // Render a simulated facade door only where a source wall actually intersects
- // a short ray from the approach. Never show a free-standing fabricated doorway.
- const facadeDoors=useMemo(()=>{const result=new Map<string,{point:THREE.Vector3;yaw:number}>();const v=(i:number)=>new THREE.Vector3(...area.vertices.slice(i*3,i*3+3).map(x=>x*area.unit) as [number,number,number]);for(const d of nav.doors){if(d.building===null)continue;const b=area.buildings.find(b=>b[0]===d.building);if(!b)continue;const p=nav.nodes[d.node],origin=new THREE.Vector3(p[0],1.12,p[1]);let best=2.0;for(let i=b[5]*3;i<(b[5]+b[6])*3;i+=3){const a=v(area.indices[i]),c=v(area.indices[i+1]),e=v(area.indices[i+2]);if(Math.min(a.y,c.y,e.y)>1.12||Math.max(a.y,c.y,e.y)<1.12)continue;const normal=c.clone().sub(a).cross(e.clone().sub(a)).normalize();if(Math.abs(normal.y)>.2)continue;const dir=normal.clone().setY(0).normalize();if(dir.dot(origin.clone().sub(a))>0)dir.negate();const hit=new THREE.Ray(origin,dir).intersectTriangle(a,c,e,false,new THREE.Vector3());if(hit){const dist=origin.distanceTo(hit);if(dist<best){best=dist;const outward=dir.clone().negate();result.set(d.place,{point:hit.addScaledVector(outward,.09),yaw:Math.atan2(outward.x,outward.z)});}}}}return result},[nav,area]);
  const start=geographicPosition(nav,g).point;
  const roam=useRef<{point:Point;saved:Point;pending:Point|null;lastSync:number;destination:Point|null;guided:boolean;cancelPending:boolean}>({point:start,saved:start,pending:null,lastSync:0,destination:null,guided:!!g.walk,cancelPending:false});
  const keys=useRef(new Set<string>()),[moving,setMoving]=useState(false),movingRef=useRef(false);
@@ -45,6 +43,18 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
    camera.position.copy(candidate);cameraOffset.current.copy(candidate).sub(target);yaw.current=Math.atan2(dir.x,dir.z);if(avatar.current)avatar.current.rotation.y=yaw.current;
   controls.reset();invalidate();
  },[nav,camera,controls,area,reset,invalidate]);
+ // Guided arrivals and newly opened neighbourhoods face the actual facade,
+ // not a nearby road or arbitrary map marker.
+ useEffect(()=>{
+  if(g.walk||g.point&&!play.opening)return;
+  const d=nav.doors.find(d=>d.facade&&geoAtNode(nav,g,d.node));if(!d?.facade)return;
+  const yawDoor=d.facade.yaw;
+  const p=g.point||nav.nodes[g.node],nx=Math.sin(yawDoor),nz=Math.cos(yawDoor);
+  const offsets=[1.5,-1.5,.4,-.4].flatMap(side=>[4.65,3.15,2].map(boom=>new THREE.Vector3(nx*boom+nz*side,.8,nz*boom-nx*side)));
+  cameraOffset.current.copy(offsets.find(o=>freeStreetSegment(nav.id,p,[p[0]+o.x,p[1]+o.z],.08))||offsets[0]);
+  yaw.current=yawDoor+Math.PI;
+  controls.target.set(p[0],1.4,p[1]);camera.position.copy(controls.target).add(cameraOffset.current);controls.reset();
+ },[g.node,g.walk,g.point,nav,play.opening,reset,camera,controls]);
  // An acknowledged local save is the source of truth. A short prediction
  // buffer keeps input responsive even during the browser's save transaction.
  useEffect(()=>{
@@ -89,7 +99,13 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
   const input=new Set([...keys.current,...touchKeys.current]);
   let p:Point,walking=false;
   if(state.g.walk){
-   r.guided=true;const q=geographicPosition(nav,state.g);p=q.point;walking=true;yaw.current=q.yaw;
+   r.guided=true;const q=geographicPosition(nav,state.g);p=q.point;walking=true;
+   if(geographicProgress(state.g.walk)<.999){
+    yaw.current=q.yaw;
+    const smoothing=1-Math.exp(-Math.min(dt,.25)*7);
+    cameraOffset.current.x+=(-Math.sin(q.yaw)*4.7-cameraOffset.current.x)*smoothing;
+    cameraOffset.current.z+=(-Math.cos(q.yaw)*4.7-cameraOffset.current.z)*smoothing;
+   }
    if(input.size&&state.movementEnabled&&!state.busy&&!r.cancelPending){r.cancelPending=true;void state.send({type:'geo_cancel'}).finally(()=>{r.cancelPending=false})}
   }else{
    if(r.guided){r.guided=false;r.point=r.saved=[...(state.g.point||nav.nodes[state.g.node])];r.pending=null;}
@@ -137,5 +153,9 @@ export default function GeographicWalker({play,controls,area,reset=0}:{play:Geog
  });
  return <>
  <group ref={avatar}><RealisticHuman appearance={game.life.appearance} minutes={game.minutes} scale={1} action={g.walk||moving?'walk':'idle'}/></group>
- {nav.id===MAPPED_STATION.area&&<group position={[nav.nodes[MAPPED_STATION.node][0],.1,nav.nodes[MAPPED_STATION.node][1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.45,.68,24]}/><meshBasicMaterial color="#d62930" side={THREE.DoubleSide}/></mesh><Html position={[0,2.5,0]} center><button className="geo-door-marker" disabled={busy||!!g.walk||geoAtNode(nav,g,MAPPED_STATION.node)} onClick={()=>send({type:'geo_walk',id:'station:coxwell'})}>Coxwell TTC</button></Html></group>}{nav.doors.map(d=>{const p=nav.nodes[d.node],facade=facadeDoors.get(d.place),glass=d.kind!=='home';return <group key={d.place} position={[p[0],.1,p[1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.4,.62,24]}/><meshBasicMaterial color={geoAtNode(nav,g,d.node)?'#d4ec90':'#467c6a'} side={THREE.DoubleSide}/></mesh>{facade&&<group position={[facade.point.x-p[0],facade.point.y-.1,facade.point.z-p[1]]} rotation={[0,facade.yaw,0]}><mesh><boxGeometry args={[1.27,2.24,.14]}/><meshStandardMaterial color={glass?"#c6cbd0":"#f1efeb"} metalness={.16} roughness={.55}/></mesh><mesh position={[0,0,.081]}><boxGeometry args={[1.08,2.07,.035]}/><meshStandardMaterial color={glass?"#526b79":"#344047"} metalness={glass?.4:.06} roughness={glass?.28:.6}/></mesh><mesh position={[.4,-.01,.13]}><boxGeometry args={[.05,.32,.055]}/><meshStandardMaterial color="#e5e8e7" metalness={.6} roughness={.3}/></mesh></group>}<Html position={[0,2.6,0]} center zIndexRange={[8,3]}><button className="geo-door-marker" disabled={busy||!!g.walk||geoAtNode(nav,g,d.node)&&d.kind!=='gateway'&&!accessibleDoor(game,d)} onClick={()=>send(geoAtNode(nav,g,d.node)?(d.kind==='gateway'?{type:'geo_leave',id:d.place}:{type:'geo_building',id:d.place}):{type:'geo_walk',id:d.place})}>{geoAtNode(nav,g,d.node)?(d.kind==='gateway'?'Return to city map':accessibleDoor(game,d)?'Enter '+d.label:'Restricted entrance'):d.label}</button></Html></group>})}</>;
+ {nav.id===MAPPED_STATION.area&&<group position={[nav.nodes[MAPPED_STATION.node][0],.1,nav.nodes[MAPPED_STATION.node][1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.45,.68,24]}/><meshBasicMaterial color="#d62930" side={THREE.DoubleSide}/></mesh><Html position={[0,2.5,0]} center><button className="geo-door-marker" disabled={busy||!!g.walk||geoAtNode(nav,g,MAPPED_STATION.node)} onClick={()=>send({type:'geo_walk',id:'station:coxwell'})}>Coxwell TTC</button></Html></group>}{nav.doors.map(d=>{
+  const p=nav.nodes[d.node],near=geoAtNode(nav,g,d.node),allowed=accessibleDoor(game,d);
+  const action=()=>send(near?(d.kind==='gateway'?{type:'geo_leave',id:d.place}:{type:'geo_building',id:d.place}):{type:'geo_walk',id:d.place});
+  return d.facade?<FacadeDoor key={d.place} door={d} approach={p} near={near} allowed={allowed} opening={play.opening===d.place} busy={busy||!!g.walk} onAction={action}/>:<group key={d.place} position={[p[0],.1,p[1]]}><mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.4,.62,24]}/><meshBasicMaterial color="#467c6a" side={THREE.DoubleSide}/></mesh><Html position={[0,2.6,0]} center><button className="geo-door-marker" disabled={busy||!!g.walk} onClick={action}>{near?'Return to city map':d.label}</button></Html></group>;
+ })}</>;
 }

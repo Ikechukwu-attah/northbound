@@ -34,7 +34,7 @@ export function localGameRequest(store:Store,init:RequestInit={}):Response{
   if(row&&c.type==='start')return respond({error:'Your character already exists. Continue your story.'},400);
   const result=row?applyCommand(row.state,c):{state:newGame(c),message:'Welcome to your Toronto life.',notifications:[]};
   const revision=(row?.revision??0)+1;
-  if(c.type==='start'||c.type==='arrive'||(row?.state.transit&&!result.state.transit))result.state=mapArrival(result.state);
+  if(c.type==='start'||(c.type==='arrive'&&!row?.state.journey?.boardingStop)||(row?.state.transit&&!result.state.transit))result.state=mapArrival(result.state);
   try{store.setItem(KEY,JSON.stringify({state:result.state,revision,mappedDefault:true}));}
   catch{return respond({error:'Unable to save to this browser. Storage may be full or disabled. Your previous save has not been overwritten.'},503);}
   return respond({...result,revision});

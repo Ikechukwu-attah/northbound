@@ -70,18 +70,18 @@ export function mappedTraffic(area:RealArea):TrafficVehicle[]{
  const busPath=focus.find(p=>/^coxwell (ave|avenue)\b/i.test(p.name)&&p.width>=9&&p.length>65);
  if(busPath)fleet.push({id:'ttc-bus',kind:'bus',model:'ttc-bus',path:busPath,direction:1,offset:Math.max(2,busPath.width/2-1.6),length:12.1,speed:7,phase:busPath.length*.37});
  let carCount=0;
- for(const path of focus.slice(0,12)){
+ for(const path of focus.slice(0,30)){
   if(streetcarRoute(path.name)&&path.width<11)continue; // no fictitious driving lane next to narrow track
   for(const direction of [1,-1] as const){
    if(fleet.some(v=>v.kind==='bus'&&v.path===path&&v.direction===direction))continue;
-   const count=Math.min(2,Math.max(1,Math.floor(path.length/100)));
+   const count=Math.min(5,Math.max(1,Math.floor(path.length/65)));
    const spacing=(path.length-6.8+12)/count,speed=8+(carCount%3)*.6;
-   for(let j=0;j<count&&carCount<28;j++){
+   for(let j=0;j<count&&carCount<100;j++){
     // Parallel lanes use a shared speed and spacing; never park or reverse on the road.
-    fleet.push({id:'car-'+carCount,kind:'car',model:['car-white','car-slate','car-red-suv'][carCount%3],path,direction,offset:Math.max(1.75,path.width/2-1.55),length:4.8,speed,phase:(j+.25)*spacing});carCount++;
+    fleet.push({id:'car-'+carCount,kind:'car',model:['car-white','car-slate','car-red-suv'][carCount%3],path,direction,offset:Math.max(1.75,path.width/2-1.55),length:4.8,speed,phase:(j+(direction===1?.25:.65))*spacing});carCount++;
    }
   }
-  if(carCount>=28)break;
+  if(carCount>=100)break;
  }
  return fleet;
 }

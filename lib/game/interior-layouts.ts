@@ -46,7 +46,7 @@ export function homeLayout(tier:HomeTier):HomeLayout{
   partition(left,w,front,w-2.2,'second-room-door','Second bedroom');
   l.objects.push({id:'second-bed',kind:'bed',x:w-1.6,z:d-2.15,width:1.65,depth:2.25,zone:'bedroom'},{id:'second-wardrobe',kind:'wardrobe',x:left+.65,z:d-1,width:.9,depth:1.25,zone:'bedroom'});
  }else{
-  l.objects.push({id:'dining-table',kind:'table',x:w-2.8,z:2.8,width:1.6,depth:.9,zone:'shared'},{id:'dining-chair',kind:'chair',x:w-2.8,z:3.85,width:.65,depth:.65,zone:'shared'});
+  l.objects.push({id:'dining-table',kind:'table',x:w-2.8,z:2.8,width:1.6,depth:.9,zone:'shared'},{id:'dining-chair',kind:'chair',x:w-2.8,z:3.85,width:.65,depth:.65,rotation:Math.PI,zone:'shared',use:[w-2.8,4.65],action:'sit',label:'Sit at dining table'});
   if(tier==='room')l.objects.push({id:'housemate-chair',kind:'chair',x:w-2.8,z:1.7,width:.65,depth:.65,zone:'shared'});
  }
  layouts.set(tier,l);return l;
@@ -68,11 +68,11 @@ export function cafeLayout(place='queen'):HomeLayout{
   {id:'worktop',kind:'worktop',x:.4,z:-d+.38,width:1.5,depth:.65,use:[.4,-d+1.5],label:'Barista station',action:'work'},
   {id:'coffee-prep',kind:'cabinet',x:-3.6,z:-d+.42,width:3.75,depth:.75},
   {id:'display-fridge',kind:'fridge',x:-w+.68,z:-d+.7,width:.85,depth:.85},
-  {id:'seat-a',kind:'chair',rotation:Math.PI,x:left,z:seatZ,width:.72,depth:.72,use:[left,seatZ-1.05],label:'Sit here',action:'sit'},
-  {id:'seat-b',kind:'chair',rotation:Math.PI,x:right,z:seatZ,width:.72,depth:.72,use:[right,seatZ-1.05],label:'Sit here',action:'sit'},
+  {id:'seat-a',kind:'chair',x:left,z:seatZ,width:.72,depth:.72,use:[left,seatZ-1.05],label:'Sit here',action:'sit'},
+  {id:'seat-b',kind:'chair',x:right,z:seatZ,width:.72,depth:.72,use:[right,seatZ-1.05],label:'Sit here',action:'sit'},
   {id:'table-a',kind:'table',x:left,z:seatZ+1.15,width:1.55,depth:.85},
   {id:'table-b',kind:'table',x:right,z:seatZ+1.15,width:1.55,depth:.85},
-  {id:'customer-chair',kind:'chair',rotation:Math.PI,x:left+2.2,z:seatZ,width:.72,depth:.72},
+  {id:'customer-chair',kind:'chair',x:left+2.2,z:seatZ,width:.72,depth:.72},
   {id:'customer-table',kind:'table',x:left+2.2,z:seatZ+1.15,width:1.35,depth:.85},
   {id:'window-bench',kind:'sofa',x:right,z:d-.8,width:2.6,depth:.8},
   {id:'plant',kind:'plant',x:w-.65,z:.35,width:.55,depth:.55}
@@ -84,7 +84,7 @@ export function bankLayout():HomeLayout{
  {id:'atm',kind:'register',x:6.4,z:-4.4,width:1.2,depth:1.2,use:[5.1,-4.4],label:'Use the ATM',action:'bank'},
  {id:'ticket',kind:'register',x:-8.3,z:1,width:.7,depth:1,use:[-7,1],label:'Take a number',action:'bank'},
  {id:'advisor',kind:'desk',x:6,z:2,width:2.4,depth:1.2,use:[4.6,2],label:'See an advisor',action:'bank'},
- {id:'seat-a',kind:'chair',x:-5.5,z:4.6,width:.9,depth:.9},{id:'seat-b',kind:'chair',x:-3,z:4.6,width:.9,depth:.9},
+ {id:'seat-a',kind:'chair',x:-5.5,z:4.6,width:.9,depth:.9},{id:'seat-b',kind:'chair',x:-3,z:4.6,width:.9,depth:.9,use:[-3,3.65],action:'sit',label:'Sit in waiting area'},
  {id:'table-a',kind:'table',x:-4.3,z:5.8,width:2.6,depth:1.2},{id:'plant',kind:'plant',x:8.4,z:5,width:.8,depth:.8}];
  bathroom(l,false);layouts.set('bank',l);return l;
 }
@@ -95,7 +95,7 @@ export function officeLayout():HomeLayout{
  const l=shell('office',22,16);l.palette={floor:'#8e959e',wall:'#e5e9eb',accent:'#4a5664'};
  l.objects=[{id:'reception',kind:'counter',x:-7,z:4.5,width:3.3,depth:1.3,use:[-7,2.9],label:'Reception',action:'reception'},
   {id:'workstation',kind:'desk',x:-5.8,z:-4.6,width:2.8,depth:1.25,use:[-5.8,-3],label:'Use workstation · scheduled shift',action:'office_work'},
-  {id:'workstation-chair',kind:'chair',x:-4.68,z:-3.38,width:.9,depth:.9,rotation:Math.PI},
+  {id:'workstation-chair',kind:'chair',x:-4.68,z:-3.38,width:.9,depth:.9,rotation:Math.PI,use:[-4.68,-2.35],action:'sit',label:'Sit at workstation'},
   {id:'colleague-desk',kind:'desk',x:-2,z:-4.6,width:2.8,depth:1.25},
   {id:'colleague-chair',kind:'chair',x:-.95,z:-3.38,width:.9,depth:.9,rotation:Math.PI},
   {id:'analyst-desk',kind:'desk',x:2,z:-4.6,width:2.8,depth:1.25},
@@ -103,10 +103,13 @@ export function officeLayout():HomeLayout{
   {id:'team-desk',kind:'desk',x:-4,z:-.1,width:2.8,depth:1.25},
   {id:'team-chair',rotation:Math.PI,kind:'chair',x:-4,z:1.2,width:.9,depth:.9},
   {id:'meeting-table',kind:'table',x:1.3,z:1.4,width:3.1,depth:2},
-  {id:'meeting-chair-a',rotation:Math.PI,kind:'chair',x:1.3,z:3.2,width:.9,depth:.9},
-  {id:'meeting-chair-b',rotation:-Math.PI/2,kind:'chair',x:3.6,z:1.4,width:.9,depth:.9},
+  {id:'meeting-chair-a',rotation:Math.PI,kind:'chair',x:1.3,z:3.2,width:.9,depth:.9,use:[1.3,4.25],action:'sit',label:'Sit at meeting table'},
+  {id:'meeting-chair-b',rotation:-Math.PI/2,kind:'chair',x:3.6,z:1.4,width:.9,depth:.9,use:[4.65,1.4],action:'sit',label:'Sit at meeting table'},
   {id:'break-sofa',kind:'sofa',x:7,z:5.3,width:3,depth:1.35,use:[7,3.7],label:'Rest in break area · 30 min',action:'office_rest'},
   {id:'supply',kind:'wardrobe',x:-9.7,z:-.6,width:1.1,depth:1.7,use:[-8.1,-.6],label:'Collect cleaning supplies · scheduled shift',action:'office_clean'},
   {id:'office-plant',kind:'plant',x:9.7,z:1,width:.8,depth:.8}];
  bathroom(l,false);layouts.set('office',l);return l;
 }
+
+export function isSeat(o:Furniture|undefined):boolean{return !!o?.use&&(o.kind==='chair'||o.kind==='sofa');}
+export function furnitureSeat(o:Furniture){const yaw=(o.rotation||0)+(o.kind==='sofa'?Math.PI:0);return {yaw,height:o.kind==='sofa'?.56:.47,x:o.x,z:o.z};}

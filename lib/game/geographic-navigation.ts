@@ -1,6 +1,7 @@
 // Server and client share the same immutable offline pedestrian graph.
 // Compressed legacy map units are NEVER used as geographic metres.
 import source from '../../data/toronto/geographic-navigation.json';
+import facadeSource from '../../data/toronto/facade-entrances.json';
 import {MAPPED_STATION} from './station-profiles';
 import {stopById} from './transit';
 import {transitInteriorCommand} from './transit-interiors';
@@ -9,11 +10,23 @@ import {entrance,placeById,distance,type Point} from './world';
 import {advanceLife,homePlace,lifeAction,requireNeeds} from './life';
 import {interiorCommand,officeWorkplace} from './interiors';
 import {closestReachableNode,finiteStreetPoint,freeStreetSegment,validFreeStreetPoint,streetDistance,FREE_MOVE_LIMIT,FREE_MINUTE_METRES} from './geographic-roam';
-export type GeographicDoor={place:string;kind:'home'|'office'|'cafe'|'bank'|'gateway';label:string;node:number;building:number|null};
+export type GeographicDoor={place:string;kind:'home'|'office'|'cafe'|'bank'|'gateway';label:string;node:number;building:number|null;facade?:{wall:Point;yaw:number};legacyNode?:number};
 export type GeographicArea={id:string;nodes:Point[];edges:[number,number][];doors:GeographicDoor[]};
 export type GeographicWalk={path:number[];approach?:Point;startedAt:number;seconds:number;minutes:number};
-export type GeographicState={version:1;area:string;node:number;originPlace:string;point?:Point;freeMetres?:number;walk?:GeographicWalk};
-export const geographicAreas=source.areas as GeographicArea[];
+export type GeographicDeparture={id:string;mode:'street-arrival'|'street-bike'|'walk-stop'|'fast';gate:string};
+export type GeographicState={version:1;area:string;node:number;originPlace:string;point?:Point;freeMetres?:number;walk?:GeographicWalk;departure?:GeographicDeparture};
+type EntranceRecord=Omit<GeographicDoor,'node'|'facade'>&{wall:Point;yaw:number;approach:Point;link:number};
+const facadeData=facadeSource as unknown as Record<string,EntranceRecord[]>;
+/** Append new facade approaches without reordering original graph indices. */
+export const geographicAreas:GeographicArea[]=(source.areas as GeographicArea[]).map(a=>{
+ const nodes=[...a.nodes],edges=[...a.edges],records=facadeData[a.id]||[],doors=a.doors.filter(d=>!records.some(r=>r.place===d.place));
+ for(const record of records){
+  const node=nodes.length;nodes.push(record.approach);edges.push([record.link,node]);
+  doors.push({place:record.place,kind:record.kind,label:record.label,building:record.building,node,legacyNode:record.legacyNode,facade:{wall:record.wall,yaw:record.yaw}});
+ }
+ return {...a,nodes,edges,doors};
+});
+export const mappedBuilding=(place:string)=>geographicAreas.some(a=>a.doors.some(d=>d.place===place&&d.kind!=='gateway'));
 export const geographicArea=(id:string)=>geographicAreas.find(a=>a.id===id);
 const adjacency=new Map<string,number[][]>();
 function neighbours(a:GeographicArea){let v=adjacency.get(a.id);if(!v){v=a.nodes.map(()=>[]);for(const [i,j] of a.edges){v[i].push(j);v[j].push(i);}adjacency.set(a.id,v);}return v;}
@@ -43,13 +56,15 @@ export function geoStep(a:GeographicArea,node:number,dir:Point){let best=-1,scor
 export function migrateGeographic(s:GameState){
  const g=s.geo;if(!g)return;const a=geographicArea(g.area);
  if(g.version!==1||!a||!validNode(a,g.node)||!a.doors.some(d=>d.place===g.originPlace)||s.journey||s.transit){delete s.geo;return;}
- if(s.interior&&!a.doors.some(d=>d.place===s.interior!.place&&d.node===g.node)){delete s.geo;return;}
+ if(s.interior){const door=a.doors.find(d=>d.place===s.interior!.place&&(d.node===g.node||d.legacyNode===g.node));if(!door){delete s.geo;return;}g.node=door.node;}
+ // Existing saves at the old approach remain valid and can walk to the new door.
  if(g.point&&(!finiteStreetPoint(g.point)||!validFreeStreetPoint(a.id,g.point)||s.interior))delete g.point;
  if(g.freeMetres!==undefined&&(!Number.isFinite(g.freeMetres)||g.freeMetres<0||g.freeMetres>=FREE_MINUTE_METRES))delete g.freeMetres;
  const w=g.walk;
  if(w&&(!Array.isArray(w.path)||w.path.length<1||w.path.length>a.nodes.length||w.path[0]!==g.node||w.path.some((n,i)=>!validNode(a,n)||i>0&&!neighbours(a)[w.path[i-1]].includes(n))||
   w.approach&&(!finiteStreetPoint(w.approach)||!g.point||distance(w.approach,g.point)>.01||!freeStreetSegment(a.id,w.approach,a.nodes[g.node]))||
   (!w.approach&&w.path.length<2)||!Number.isFinite(w.startedAt)||!Number.isFinite(w.seconds)||w.seconds<=0||!Number.isInteger(w.minutes)||w.minutes<1||s.interior))delete g.walk;
+ if(g.departure&&(!g.walk||!a.doors.some(d=>d.place===g.departure!.gate&&d.node===g.walk!.path.at(-1))||!['street-arrival','street-bike','walk-stop','fast'].includes(g.departure.mode)||!(placeById(g.departure.id)||g.departure.id.startsWith('stop:')&&stopById(g.departure.id.slice(5)))))delete g.departure;
 }
 export function geographicCommand(s:GameState,c:Command,now:number):string|null{
  if(c.type==='geo_enter'){const entry=availableGeographicEntries(s).find(e=>e.door.place===c.id);if(!entry)throw new Error('Reach a supported building or neighbourhood gateway on the city map first.');delete s.life.restSeat;s.geo={version:1,area:entry.area,node:entry.door.node,originPlace:entry.door.place};return 'Now walking on Toronto’s mapped streets.';}

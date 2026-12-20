@@ -82,8 +82,8 @@ function operate(s:GameState,id:string,now:number){
 }
 /** Authoritative physical journey; normal fast travel and old in-flight saves remain compatible. */
 export function transitInteriorCommand(s:GameState,c:Command,now:number):string|null{
- if(c.type==='transit'&&c.mode==='playable'){
-  if(s.interior)throw new Error('Exit your home or café first.');if(s.journey||s.transit)throw new Error('Finish your journey first.');const from=c.origin?stopById(c.origin):nearestStop(s.position),to=stopById(c.id||'');if(!from)throw new Error('Choose a boarding stop.');if(distance(s.position,from.point)>3)throw new Error('Walk to '+from.name+' first.');if(!to)throw new Error('Choose an exit stop.');const route=transitRoute(from.id,to.id),night=!serviceOpen(s.minutes);delete s.life.restSeat;
+ if(c.type==='transit'&&(c.mode==='playable'||c.mode==='playable-bus')){
+  if(s.interior)throw new Error('Exit your home or café first.');if(s.journey||s.transit)throw new Error('Finish your journey first.');const from=c.origin?stopById(c.origin):nearestStop(s.position),to=stopById(c.id||'');if(!from)throw new Error('Choose a boarding stop.');if(distance(s.position,from.point)>3)throw new Error('Walk to '+from.name+' first.');if(!to)throw new Error('Choose an exit stop.');const route=transitRoute(from.id,to.id,c.mode==='playable-bus'?'bus':undefined),night=!serviceOpen(s.minutes);delete s.life.restSeat;
   const t:TransitState={layoutVersion:4,origin:from.id,destination:to.id,legs:route.legs,index:0,stage:'entrance',mode:'subway',night,paid:false,requested:false,readyAt:now+2500,position:[0,5.5]};t.mode=modeFor(t);if(t.mode!=='subway')t.stage='platform';else if(stationProfile(from.id))t.stage='outside';s.transit=t;return transitStatus(t,now);
  }
  const t=s.transit;if(!t){if(c.type.startsWith('transit_'))throw new Error('Enter a station or board at a stop first.');return null;}

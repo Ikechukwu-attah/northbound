@@ -37,11 +37,11 @@ export const LINES:Line[]=RAW.map(l=>({...l,times:l.stops.slice(1).map((s,i)=>le
 export const stopById=(id:string)=>STOPS.find(s=>s.id===id);
 export const nearestStop=(p:Point)=>[...STOPS].sort((a,b)=>distance(p,a.point)-distance(p,b.point))[0];
 export type Leg={from:string;to:string;line:string;minutes:number};
-export function transitRoute(from:string,to:string){
+export function transitRoute(from:string,to:string,mode?:Line['mode']){
  if(from===to)throw new Error('Choose a different stop.');
  const queue:{id:string;last:string;minutes:number;legs:Leg[]}[]=[{id:from,last:'',minutes:0,legs:[]}];const best=new Map<string,number>();
  while(queue.length){queue.sort((a,b)=>a.minutes-b.minutes);const q=queue.shift()!;if(q.id===to)return q;const key=q.id+':'+q.last;if((best.get(key)??Infinity)<=q.minutes)continue;best.set(key,q.minutes);
-  for(const line of LINES){const index=line.stops.indexOf(q.id);if(index<0)continue;for(const next of [index-1,index+1]){if(next<0||next>=line.stops.length)continue;const ride=line.times[Math.min(index,next)],wait=q.last===line.id?0:line.wait+(q.last?3:0);queue.push({id:line.stops[next],last:line.id,minutes:q.minutes+ride+wait,legs:[...q.legs,{from:q.id,to:line.stops[next],line:line.id,minutes:ride+wait}]});}}
+  for(const line of LINES){if(mode&&line.mode!==mode)continue;const index=line.stops.indexOf(q.id);if(index<0)continue;for(const next of [index-1,index+1]){if(next<0||next>=line.stops.length)continue;const ride=line.times[Math.min(index,next)],wait=q.last===line.id?0:line.wait+(q.last?3:0);queue.push({id:line.stops[next],last:line.id,minutes:q.minutes+ride+wait,legs:[...q.legs,{from:q.id,to:line.stops[next],line:line.id,minutes:ride+wait}]});}}
  }throw new Error('No connection is available.');
 }
 export const FARE={...E.transit,checked:E.lastChecked,source:E.sources.transit};
