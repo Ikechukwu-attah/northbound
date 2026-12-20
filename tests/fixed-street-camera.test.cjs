@@ -30,3 +30,14 @@ test('mapped welcome is fixed, aerial navigation is removed, and only real playe
  assert.match(walker,/Math\.hypot\(e\.clientX-before\.x,e\.clientY-before\.y\)>5/);assert.match(walker,/ray\.ray\.intersectPlane\(floor,hit\)/);
  assert.doesNotMatch(rig,/addEventListener\(['"]wheel/);
 });
+
+test('the route planner opens above the mapped city and street view exposes a TTC control',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const css=fs.readFileSync(path.join(__dirname,'../app/globals.css'),'utf8');
+ const street=fs.readFileSync(path.join(__dirname,'../components/game/RealTorontoView.tsx'),'utf8');
+ const game=fs.readFileSync(path.join(__dirname,'../components/game/Game.tsx'),'utf8');
+ const modal=[...css.matchAll(/\.modal-backdrop\{[^}]*?z-index:(\d+)/g)].at(-1);
+ const world=css.match(/\.real-toronto\{[^}]*?z-index:(\d+)/);
+ assert.ok(Number(modal[1])>Number(world[1]));
+ assert.match(street,/Explore &amp; TTC/);assert.match(game,/onOpenMap=\{\(\)=>setPanel\('map'\)\}/);
+});
