@@ -1,4 +1,4 @@
-/** Original low-poly model inspired by the TTC Nova LFS white/red-band livery.
+/** Original low-poly model inspired by the TTC Nova LFS modern red-and-white livery.
  * Local +Z is forward; +X is the driver's LEFT, so doors are on -X (curb side).
  * All geometry, including mirrors/rack, fits the existing 1.4 × 5.4 traffic envelope.
  * Reference: https://commons.wikimedia.org/wiki/File:TTC_nova_8531_bus_finch.jpg
@@ -8,12 +8,12 @@ export type BusDecal={p:[number,number,number];size:[number,number];angle:number
 export const BUS_LENGTH=5.4;
 const white='#f4f3ec',red='#da291c',glass='#233740',rubber='#22292b',metal='#aeb6b7';
 export function ttcBusParts(frontDoorOpen=false):BusPart[]{const out:BusPart[]=[];const box=(tag:string,p:BusPart['p'],s:BusPart['s'],c:string)=>out.push({shape:'box',tag,p,s,c});
- box('body',[0,.83,0],[1.18,1.14,5.02],white);
+ box('body',[0,.83,0],[1.18,1.14,5.02],red);
  box('window-band',[0,1.08,0],[1.192,.57,4.82],rubber);
- box('red-belt',[0,.65,0],[1.198,.19,5.04],red);
- box('roof',[0,1.47,0],[1.18,.17,5.04],white);
+ box('white-belt',[0,.65,0],[1.198,.19,5.04],white);
+ box('roof',[0,1.47,0],[1.18,.17,5.04],red);
  box('roof-red-stripe',[0,1.47,0],[1.193,.065,4.96],red);
- box('roof-cap',[0,1.565,0],[1.15,.035,5.01],white);
+ box('roof-cap',[0,1.565,0],[1.15,.035,5.01],red);
  // Visible full-size windows with slim dark mullions. Passenger doors are cut into curb side only.
  for(const side of [-1,1])for(const z of [-2.04,-1.42,-.8,-.18,.44,1.06,1.68,2.15]){
   if(side===-1&&(Math.abs(z+.8)<.4||z>1.9))continue;
@@ -26,7 +26,7 @@ export function ttcBusParts(frontDoorOpen=false):BusPart[]{const out:BusPart[]=[
  for(const x of [-.25,.25])box('wiper',[x,.81,2.545],[.34,.022,.018],rubber);
  box('destination-bezel',[0,1.43,2.526],[1.075,.19,.025],rubber);
  box('rear-window',[0,1.13,-2.523],[.96,.42,.025],glass);
- box('rear-engine-panel',[0,.62,-2.529],[.88,.39,.02],white);
+ box('rear-engine-panel',[0,.62,-2.529],[.88,.39,.02],red);
  for(let i=0;i<5;i++)box('engine-vent',[0,.49+i*.058,-2.544],[.68,.019,.012],'#6c7575');
  box('front-bumper',[0,.29,2.54],[1.18,.13,.07],rubber);box('rear-bumper',[0,.29,-2.54],[1.18,.13,.07],rubber);
  for(const x of [-.46,.46]){box('headlamp-surround',[x,.58,2.531],[.16,.23,.045],rubber);box('headlamp',[x,.56,2.558],[.11,.08,.012],'#fff3cb');box('front-indicator',[x,.65,2.558],[.10,.045,.013],'#f2b43d');box('rear-light',[x,.62,-2.551],[.10,.20,.025],'#a52522');box('mirror-arm',[x*1.26,1.26,2.3],[.20,.026,.025],rubber);box('mirror',[x*1.43,1.17,2.3],[.07,.18,.09],rubber);}
@@ -40,7 +40,7 @@ export function ttcBusParts(frontDoorOpen=false):BusPart[]{const out:BusPart[]=[
  for(const y of [.32,.46,.69])box('bike-rack-rail',[0,y,2.66],[.83,.024,.025],metal);
  if(frontDoorOpen){
   // Remove the solid shells behind the entry, then rebuild each with a real opening.
-  for(const tag of ['body','window-band','red-belt']){
+  for(const tag of ['body','window-band','white-belt']){
    const index=out.findIndex(p=>p.tag===tag),part=out.splice(index,1)[0];
    const [width,height,depth]=part.s,lo=1.82,hi=2.44;
    box(tag+'-far-side',[width/2-.1,part.p[1],0],[.2,height,depth],part.c);

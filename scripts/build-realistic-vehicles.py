@@ -80,7 +80,7 @@ def automobile(name,paint,suv=False):
 automobile('car-white',paintwhite);automobile('car-slate',paintblue);automobile('car-red-suv',paintred,True)
 def bus():
  parent('ttc-bus');L=11.9
- box('Curved transit body',(0,1.69,0),(2.50,2.68,L),paintwhite,.22);box('Wraparound black window band',(0,2.03,0),(2.53,1.25,L-.20),trim,.13);box('Red waistline',(0,1.22,0),(2.55,.33,L-.10),ttcred,.08)
+ box('Curved transit body',(0,1.69,0),(2.50,2.68,L),ttcred,.22);box('Wraparound black window band',(0,2.03,0),(2.53,1.25,L-.20),trim,.13);box('White lower-panel band',(0,1.22,0),(2.55,.36,L-.10),paintwhite,.08)
  for s in [-1,1]:
   for z in [-4.8,-3.45,-2.05,-.65,.75,2.15,3.55,4.75]:
    if s<0 and z in [-.65,4.75]:continue
@@ -96,8 +96,16 @@ def bus():
  box('Windshield',(0,2.03,5.99),(2.26,1.18,.11),glass,.10);box('Windshield divider',(0,2.02,6.055),(.04,1.14,.027),trim,.006)
  for x in [-.58,.58]:box('Wiper',(x,1.52,6.06),(.78,.035,.026),trim,.009)
  box('Destination panel',(0,2.86,5.98),(2.12,.31,.08),trim,.04);box('Rear window',(0,2.08,-5.99),(2.03,.87,.08),glass,.07)
- box('Front bumper',(0,.48,6.0),(2.40,.25,.12),trim,.075);box('Rear engine door',(0,1.0,-6.0),(1.59,.77,.06),paintwhite,.035)
+ box('Front bumper',(0,.48,6.0),(2.40,.25,.12),ttcred,.075);box('Rear engine door',(0,1.0,-6.0),(1.59,.77,.06),ttcred,.035)
  for i in range(9):box('Rear radiator slot',(0,.74+i*.059,-6.04),(1.29,.025,.025),trim,.005)
+ # Winged emblem geometry and route indicator housing use original geometry; paint scheme follows the modern red/white LFS.
+ for side in [-1,1]:
+  box('Wing badge backing',(side*1.296,1.23,.2),(.03,.25,.82),ttcred,.025)
+  for i in range(3):
+   for sign in [-1,1]:box('Wing detail',(side*1.316,1.17+i*.055,.2+sign*.25),(.02,.025,.25-i*.036),paintwhite,.005)
+ box('Front badge',(0,1.18,6.058),(.56,.21,.032),ttcred,.015)
+ for i in range(3):
+  for sign in [-1,1]: box('Front badge wing',(sign*.19,1.13+i*.045,6.082),(.19-i*.025,.02,.015),paintwhite,.005)
  box('Roof HVAC',(0,3.1,-2.8),(1.75,.24,3.0),paintwhite,.12)
  for i in range(10): box('HVAC grille',(0,3.25,-4+i*.25),(1.43,.015,.055),trim,.008)
 bus()

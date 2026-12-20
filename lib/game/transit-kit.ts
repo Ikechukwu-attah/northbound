@@ -6,7 +6,8 @@ export function surfaceBoarding(kind:'bus'|'streetcar'){
 }
 export type VehicleKind='subway'|'bus'|'streetcar';
 export type KitPart={p:[number,number,number];s:[number,number,number];c:string;r?:[number,number,number];shape?:'box'|'tube';finish?:'metal'|'light'|'matte'};
-export const TTC_INTERIOR={red:'#bb2633',silver:'#bfc6c8',panel:'#dfded6',black:'#242b2e',floor:'#535b5e',yellow:'#f2ca36',grip:'#b72a32'};
+export const TTC_INTERIOR={red:'#b21c2b',priority:'#24578c',silver:'#bfc4c5',panel:'#e7e7e4',black:'#242b2e',floor:'#737679',yellow:'#eab931',grip:'#a82530'};
+export const TTC_SEAT_HEIGHT=.49;
 export function transitSeats(kind:VehicleKind){return [-2,2].flatMap(x=>[-6,-4.5,-3,-1.5,0,1.5,3].map(z=>({x,z,width:1.05,depth:1.2,rotation:kind==='bus'&&z<=0?0:x<0?Math.PI/2:-Math.PI/2,raised:kind==='bus'&&z<-5?.2:0})));}
 export const TRANSIT_POLES=[[-.9,-5.5],[.9,1],[.9,5.8]] as const;
 export function cabinFittings(kind:VehicleKind):KitPart[]{
@@ -16,24 +17,26 @@ export function cabinFittings(kind:VehicleKind):KitPart[]{
  if(kind==='subway'){
   // Toronto Rocket: continuous longitudinal benches along both walls (seat pads on a shared frame), facing the aisle.
   for(const side of [-1,1]){const x=side*2;
-   box([x,.33,-1.5],[1,.5,10],c.black);                      // continuous bench base
-   box([x,.6,-1.5],[1.08,.14,10.1],c.silver,'metal');        // continuous seat-pan frame
-   box([side*2.56,1.18,-1.5],[.14,1.05,10],c.silver,'metal');// continuous backrest frame on the wall side
+   box([x,.21,-1.5],[1,.38,10],c.black);                      // continuous bench base
+   box([x,.405,-1.5],[1.08,.07,10.1],c.silver,'metal');        // continuous seat-pan frame
+   box([side*2.56,.82,-1.5],[.14,.72,10],c.silver,'metal');// continuous backrest frame on the wall side
    for(const z of [-6,-4.5,-3,-1.5,0,1.5,3]){
-    box([x,.68,z],[.96,.13,1.28],c.red);                     // seat pad
-    box([side*2.49,1.2,z],[.1,.84,1.28],c.red);              // backrest pad
-    tube([x,.95,z-.72],.95,.022,c.silver,[Math.PI/2,0,side<0?Math.PI/2:-Math.PI/2]); // divider rail
+    box([x,.445,z],[.96,.09,1.28],z===3?c.priority:c.red);                     // seat pad
+    box([side*2.49,.83,z],[.1,.64,1.28],z===3?c.priority:c.red);              // backrest pad
+    tube([x,.69,z-.72],.95,.022,c.silver,[Math.PI/2,0,side<0?Math.PI/2:-Math.PI/2]); // divider rail
    }
   }
  } else for(const seat of transitSeats(kind)){
   const co=Math.cos(seat.rotation),si=Math.sin(seat.rotation),at=(x:number,y:number,z:number):KitPart['p']=>[seat.x+co*x+si*z,y+seat.raised,seat.z-si*x+co*z];
-  box(at(0,.35,0),[.82,.48,.7],c.black);box(at(0,.59,0),[1.05,.16,1.12],c.silver,'metal',[0,seat.rotation,0]);box(at(0,.68,.03),[.96,.14,1.02],c.red,'matte',[0,seat.rotation,0]);
-  box(at(0,1.12,-.5),[1.05,1.02,.15],c.silver,'metal',[0,seat.rotation,0]);box(at(0,1.15,-.395),[.93,.84,.11],c.red,'matte',[0,seat.rotation,0]);
-  for(const edge of [-.51,.51])tube(at(edge,.97,-.1),.95,.025,c.silver,[Math.PI/2,0,seat.rotation]);
+  box(at(0,.20,0),[.82,.40,.7],c.black);box(at(0,.405,0),[1.05,.07,1.12],c.silver,'metal',[0,seat.rotation,0]);box(at(0,.445,.03),[.96,.09,1.02],seat.z===3?c.priority:c.red,'matte',[0,seat.rotation,0]);
+  box(at(0,.82,-.5),[1.05,.72,.15],c.silver,'metal',[0,seat.rotation,0]);box(at(0,.83,-.395),[.93,.64,.11],seat.z===3?c.priority:c.red,'matte',[0,seat.rotation,0]);
+  for(const edge of [-.51,.51])tube(at(edge,.69,-.1),.95,.025,c.silver,[Math.PI/2,0,seat.rotation]);
   if(seat.raised)box([seat.x,.09,seat.z],[1.4,.18,1.4],c.black);
  }
  for(const [x,z]of TRANSIT_POLES){tube([x,1.7,z],3.4,.035);tube([x,.06,z],.1,.09,c.silver);if(kind==='subway')tube([x,1.45,z],.75,.05,c.grip);}
  for(const x of [-1.45,1.45]){tube([x,2.8,0],16.5,.04,rail,[Math.PI/2,0,0]);for(const z of [-6,-3,0,3,6]){tube([x,3.08,z],.55,.025,c.silver);}}
+ // Longitudinal centre-line safety stripe, brushed-metal subway interior.
+ if(kind==='subway')box([0,.018,0],[.055,.012,17.8],c.red);
  // Door threshold and priority-bay floor markings.
  for(const z of [-5.5,5]){box([0,.018,z],[5.8,.025,.055],kind==='subway'?c.red:c.yellow);for(const x of [-2.7,2.7])box([x,.025,z],[.45,.04,1.65],c.yellow);}
  if(kind==='bus'){box([-1.5,.5,7.7],[1,.25,1],c.black);box([-1.5,1.25,8.25],[1.6,.35,.7],c.black);box([-2.5,1.7,7.7],[.08,2.2,2.1],c.black);box([0,.023,7],[5.7,.03,.08],'#f1eee2');}
@@ -65,7 +68,7 @@ export function platformKit():KitPart[]{
 }
 /** Platform train, built in car-local coordinates with its boarding door at z=0. */
 export function subwayExterior(lineId='1'):KitPart[]{
- const p:KitPart[]=[],c=TTC_INTERIOR,metal='#aeb8bc',dark='#252c31',glazing='#405c68';const box=(at:KitPart['p'],s:KitPart['s'],color:string,finish:KitPart['finish']='matte')=>p.push({p:at,s,c:color,finish});
+ const p:KitPart[]=[],c=TTC_INTERIOR,metal=lineId==='2'?'#c4c5c4':'#d0d2d2',dark='#191d21',glazing='#253944';const box=(at:KitPart['p'],s:KitPart['s'],color:string,finish:KitPart['finish']='matte')=>p.push({p:at,s,c:color,finish});
  box([0,.25,0],[2.78,.45,19.8],metal,'metal');box([0,3.12,0],[2.83,.31,19.8],metal,'metal');
  for(const side of [-1,1]){
   const x=side*1.41;
@@ -75,11 +78,17 @@ export function subwayExterior(lineId='1'):KitPart[]{
   for(const z of [-6.2,-2.05,5.08,9.0]){box([x,1.65,z],[.12,2.50,1.77],metal,'metal');for(const dz of [-.44,.44]){box([x+side*.077,1.94,z+dz],[.035,.95,.68],dark);box([x+side*.10,1.94,z+dz],[.02,.81,.58],glazing,'metal');}box([x+side*.102,1.60,z],[.015,2.4,.023],dark);}
   for(const z of [-9.7,-7.16,-5.19,-3.19,-.97,.97,1.87,4.06,6.09,8.13,9.89])box([x,1.85,z],[.12,1.68,.25],metal,'metal');
   for(let y=.62;y<=1.1;y+=.105)if(lineId==='2')for(const [a,b] of [[-9.85,-.96],[.96,9.85]])box([x+side*.071,y,(a+b)/2],[.028,.025,b-a],metal,'metal');
-  box([x+side*.065,2.98,0],[.036,.09,19.78],lineId==='2'?metal:c.red,'metal');
+  box([x+side*.065,2.98,0],[.036,.09,19.78],metal,'metal');
   // Far-side boarding opening remains closed visually.
   if(side===1)box([x,1.62,0],[.12,2.5,1.85],metal,'metal');
  }
- for(const z of [-9.96,9.96]){box([0,1.73,z],[2.78,2.74,.1],metal,'metal');box([0,2.03,z+Math.sign(z)*.065],[2.15,1.0,.035],dark);box([0,2.03,z+Math.sign(z)*.09],[1.96,.87,.015],glazing,'metal');}
+ for(const z of [-9.96,9.96]){const sign=Math.sign(z);
+  box([0,1.73,z],[2.78,2.74,.1],metal,'metal');
+  box([0,2.35,z+sign*.065],[2.51,lineId==='2'?1.16:1.46,.05],dark);
+  for(const x of [-.64,.64]){box([x,2.22,z+sign*.10],[1.03,.85,.025],glazing,'metal');box([x,2.78,z+sign*.10],[1.02,.20,.028],'#171b1c');}
+  for(const x of [-1.04,1.04])box([x,.68,z+sign*.09],[.23,.18,.065],'#f5efdf','light');
+  box([0,.98,z+sign*.075],[.55,.35,.035],c.red);
+ }
  for(const x of [-1.05,1.05])for(const z of [-7,7])p.push({p:[x,.12,z],s:[.3,.17,.3],c:dark,shape:'tube',r:[0,0,Math.PI/2],finish:'metal'});
  return p;
 }
