@@ -1,0 +1,12 @@
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/.vs/
+/Content/TorontoData/
+/Content/NorthboundAssets/
+/Content/Maps/
+/Staged/
+*.sln
+*.xcworkspace
+__pycache__/
